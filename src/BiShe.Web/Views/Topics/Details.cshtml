@@ -3,6 +3,8 @@
     ViewData["Title"] = "课题详情";
     var percent = Model.Capacity == 0 ? 0 : Math.Min(100, Model.ApprovedCount * 100 / Model.Capacity);
     var isFull = Model.ApprovedCount >= Model.Capacity;
+    var isApplicant = (bool?)ViewBag.IsStudentApplicant == true;
+    var majorEligible = (bool?)ViewBag.MajorEligible == true;
     var canApply = (bool?)ViewBag.CanApply == true && Model.Status == TopicStatus.Published && !isFull;
 }
 
@@ -34,7 +36,7 @@
             </span>
             <h2>@Model.Title</h2>
             <div class="detail-meta">
-                <span><svg class="icon"><use href="/icons.svg#users"></use></svg>@Model.Instructors</span>
+                <span><svg class="icon"><use href="/icons.svg#users"></use></svg>@string.Join("、", Model.Instructors.Select(x => x.Name))</span>
                 <span><svg class="icon"><use href="/icons.svg#graduation-cap"></use></svg>@Model.Major</span>
                 <span><svg class="icon"><use href="/icons.svg#clock"></use></svg>更新于 @AppUi.DateTimeText(Model.UpdatedAt)</span>
             </div>
@@ -168,7 +170,14 @@
 
         <section class="panel panel-body">
             <div class="action-stack">
-                @if (canApply)
+                @if (isApplicant && !majorEligible && Model.Status == TopicStatus.Published)
+                {
+                    <div class="alert alert-error">
+                        <svg class="icon"><use href="/icons.svg#circle-alert"></use></svg>
+                        <span>该课题仅面向“@Model.Major”专业。当前账号专业为“@(ViewBag.StudentMajor ?? "未填写")”，不能报名。</span>
+                    </div>
+                }
+                else if (canApply)
                 {
                     <button type="button" class="btn btn-primary" data-dialog-open="applyDialog">
                         <svg class="icon"><use href="/icons.svg#send"></use></svg>

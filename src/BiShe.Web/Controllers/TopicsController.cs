@@ -48,7 +48,13 @@ public sealed class TopicsController(
             return NotFound();
         }
         var permissions = await accounts.GetPermissionsAsync(CurrentUserId, ct);
-        ViewBag.CanApply = permissions.Contains(PermissionCodes.ApplicationsSubmit);
+        var user = await accounts.GetUserAsync(CurrentUserId, ct);
+        var isApplicant = permissions.Contains(PermissionCodes.ApplicationsSubmit);
+        var majorEligible = user is not null && IsMajorEligible(user.Major, model.Major);
+        ViewBag.IsStudentApplicant = isApplicant;
+        ViewBag.MajorEligible = majorEligible;
+        ViewBag.StudentMajor = user?.Major;
+        ViewBag.CanApply = isApplicant && majorEligible;
         return View(model);
     }
 
@@ -189,5 +195,17 @@ public sealed class TopicsController(
         var result = await topics.TransferPrimaryAsync(id, CurrentUserId, teacherId, ct);
         Flash(result);
         return RedirectToAction(nameof(Details), new { id });
+    }
+
+    private static bool IsMajorEligible(string? studentMajor, string topicMajor)
+    {
+        if (string.IsNullOrWhiteSpace(studentMajor))
+        {
+            return false;
+        }
+
+        var targetMajor = topicMajor.Trim();
+        return targetMajor is "不限" or "不限专业" ||
+               string.Equals(studentMajor.Trim(), targetMajor, StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -214,8 +214,8 @@ stateDiagram-v2
 |---|---|---|
 | R1 批次开放期 | `EnrollmentService.SubmitAsync`、`ReviewAsync` | 服务端比较当前时间与批次起止时间；批次关闭时拒绝 |
 | R2 发布课题必填项 | `TopicService.ValidateTopic`、`TopicFormViewModel` | 服务端和表单双重校验；名额必须为正整数 |
-| R3 报名限制 | `EnrollmentService.SubmitAsync` | 校验批次、重复报名、学生志愿数、课题状态和已录取状态 |
-| R4 审核 | `EnrollmentService.ReviewAsync` | 只允许该课题已接受指导教师审核；记录意见、审核人和时间 |
+| R3 报名限制 | `EnrollmentService.SubmitAsync`、`TopicsController.Details` | 校验批次、重复报名、学生志愿数、课题状态、已录取状态和学生专业是否匹配课题面向专业；页面同步说明不匹配原因 |
+| R4 审核 | `EnrollmentService.ReviewAsync` | 只允许该课题已接受指导教师审核；审核通过前再次校验学生专业匹配；记录意见、审核人和时间 |
 | R5 唯一归属 | `EnrollmentService.ReviewAsync`、`AppDbContext` | Serializable 事务联动失效其他待审核记录；过滤唯一索引限制每名学生一条 Approved |
 | R6 退出 | `EnrollmentService.ExitAsync` | 仅指导教师接口存在；学生端没有退出入口；要求退出理由并记录办理人 |
 | R7 名额上限 | `EnrollmentService.SubmitAsync`、`ReviewAsync`、`LockTopicAsync` | 提交和审核均统计 Approved；课题目录行锁串行化同一课题并发出价 |

@@ -44,6 +44,11 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
             {
                 return ServiceResult.Fail("学生账号不可用。");
             }
+            if (!IsMajorEligible(student.Major, topic.Major))
+            {
+                return ServiceResult.Fail(
+                    $"该课题面向“{topic.Major}”专业，您的专业为“{student.Major ?? "未填写"}”，不能报名。");
+            }
             if (await db.Applications.AnyAsync(x =>
                     x.StudentId == studentId &&
                     (x.Status == ApplicationStatus.Approved || x.Status == ApplicationStatus.Exited), ct))
@@ -252,6 +257,13 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
                 if (lockedTopic is null)
                 {
                     return ServiceResult.Fail("课题不存在。");
+                }
+                var student = await db.Users.AsNoTracking()
+                    .SingleOrDefaultAsync(x => x.Id == application.StudentId && x.IsActive, ct);
+                if (student is null || !IsMajorEligible(student.Major, topic.Major))
+                {
+                    return ServiceResult.Fail(
+                        $"学生专业“{student?.Major ?? "未填写"}”与课题面向专业“{topic.Major}”不匹配，不能审核通过。");
                 }
                 var approvedCount = await db.Applications.CountAsync(x =>
                     x.TopicId == application.TopicId && x.Status == ApplicationStatus.Approved, ct);
@@ -471,5 +483,17 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
                 .SingleOrDefaultAsync(ct);
         }
         return await db.Applications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
+    }
+
+    private static bool IsMajorEligible(string? studentMajor, string topicMajor)
+    {
+        if (string.IsNullOrWhiteSpace(studentMajor))
+        {
+            return false;
+        }
+
+        var targetMajor = topicMajor.Trim();
+        return targetMajor is "不限" or "不限专业" ||
+               string.Equals(studentMajor.Trim(), targetMajor, StringComparison.OrdinalIgnoreCase);
     }
 }
