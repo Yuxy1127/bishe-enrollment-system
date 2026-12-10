@@ -1,0 +1,73 @@
+@model IReadOnlyList<MyApplicationDto>
+@{
+    ViewData["Title"] = "我的报名";
+    var activeCount = Model.Count(x => x.Status is ApplicationStatus.Pending or ApplicationStatus.Approved);
+}
+
+<div class="page-head">
+    <div>
+        <h2>我的报名</h2>
+        <p>同一课题不能重复报名。被任一课题录取后，其余待审核报名将自动失效。</p>
+    </div>
+    <div class="page-actions">
+        <span class="summary-chip"><strong>@activeCount</strong> 个有效志愿</span>
+        <a class="btn btn-primary" asp-controller="Topics" asp-action="Index">
+            <svg class="icon"><use href="/icons.svg#book-open"></use></svg>
+            浏览课题
+        </a>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-header">
+        <div><h3>报名记录</h3><p>仅“待审核”状态的报名可由学生主动撤回</p></div>
+    </div>
+    @if (Model.Count == 0)
+    {
+        <partial name="_EmptyState" model="@("还没有报名记录")" />
+    }
+    else
+    {
+        @foreach (var item in Model)
+        {
+            <article class="application-card">
+                <div class="application-head">
+                    <div>
+                        <h3 class="application-title">
+                            <a asp-controller="Topics" asp-action="Details" asp-route-id="@item.TopicId">@item.TopicTitle</a>
+                        </h3>
+                        <div class="application-meta">
+                            <span>@item.Instructors</span>
+                            <span>提交于 @AppUi.DateTimeText(item.CreatedAt)</span>
+                            @if (item.ReviewedAt.HasValue)
+                            {
+                                <span>审核于 @AppUi.DateTimeText(item.ReviewedAt)</span>
+                            }
+                        </div>
+                    </div>
+                    <span class="status @AppUi.ApplicationStatusClass(item.Status)">@AppUi.ApplicationStatusText(item.Status)</span>
+                </div>
+                <div class="statement-box">@item.Statement</div>
+                @if (!string.IsNullOrWhiteSpace(item.StatusReason))
+                {
+                    <div class="reason-note">状态说明：@item.StatusReason</div>
+                }
+                @if (!string.IsNullOrWhiteSpace(item.ReviewComment))
+                {
+                    <div class="reason-note">审核意见：@item.ReviewComment</div>
+                }
+                <div class="application-actions">
+                    <a class="btn btn-sm btn-secondary" asp-controller="Topics" asp-action="Details" asp-route-id="@item.TopicId">查看课题</a>
+                    @if (item.Status == ApplicationStatus.Pending)
+                    {
+                        <form asp-action="Withdraw" asp-route-id="@item.Id" method="post"
+                              data-confirm="主动撤回后，该课题将不能再次报名，是否继续？"
+                              data-confirm-title="确认撤回报名？">
+                            <button type="submit" class="btn btn-sm btn-danger">撤回报名</button>
+                        </form>
+                    }
+                </div>
+            </article>
+        }
+    }
+</div>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#163a35" />
+    <title>@ViewData["Title"] · 毕设双选</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="auth-body">
+    <main class="auth-shell">
+        <section class="auth-brand-panel">
+            <a class="auth-brand" asp-controller="Account" asp-action="Login">
+                <span class="brand-mark large"><svg class="icon"><use href="/icons.svg#graduation-cap"></use></svg></span>
+                <span>
+                    <strong>毕设双选</strong>
+                    <small>Graduation Project Enrollment</small>
+                </span>
+            </a>
+            <div class="auth-copy">
+                <span class="auth-kicker">2026–2027 学年</span>
+                <h1>让每一次选题<br />都有清晰的去向</h1>
+                <p>议题发布、志愿报名、教师审核与最终归属，在同一个可追溯流程中完成。</p>
+            </div>
+            <div class="auth-proof">
+                <div><strong>01</strong><span>批次与时间统一</span></div>
+                <div><strong>02</strong><span>唯一录取联动</span></div>
+                <div><strong>03</strong><span>联合指导协同</span></div>
+            </div>
+        </section>
+        <section class="auth-form-panel">
+            <div class="auth-form-wrap">
+                @RenderBody()
+            </div>
+            <p class="auth-footer">本科毕业设计师生双选系统 · 数据仅用于教学演示</p>
+        </section>
+    </main>
+    @if (TempData["ToastMessage"] is string toastMessage)
+    {
+        <div class="toast @(TempData["ToastType"]?.ToString() == "error" ? "toast-error" : "toast-success")" id="toast">
+            <span class="toast-icon"><svg class="icon"><use href="/icons.svg#circle-check"></use></svg></span>
+            <span>@toastMessage</span>
+            <button type="button" class="toast-close" aria-label="关闭通知"><svg class="icon"><use href="/icons.svg#x"></use></svg></button>
+        </div>
+    }
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

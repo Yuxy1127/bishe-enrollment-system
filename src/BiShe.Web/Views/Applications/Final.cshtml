@@ -1,0 +1,77 @@
+@model MyApplicationDto?
+@{
+    ViewData["Title"] = "我的毕设";
+}
+
+<div class="page-head">
+    <div>
+        <h2>我的毕设</h2>
+        <p>查看最终课题归属与指导教师。录取状态由服务端唯一归属规则确定。</p>
+    </div>
+</div>
+
+@if (Model is null)
+{
+    <div class="panel">
+        <div class="empty-state">
+            <div class="empty-icon"><svg class="icon"><use href="/icons.svg#badge-check"></use></svg></div>
+            <h3>暂未匹配到毕业设计课题</h3>
+            <p>您可以继续查看待审核报名，或浏览课题库确认报名状态。</p>
+            <div class="inline-actions" style="margin-top:18px">
+                <a class="btn btn-secondary" asp-controller="Applications" asp-action="My">查看我的报名</a>
+                <a class="btn btn-primary" asp-controller="Topics" asp-action="Index">浏览课题</a>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <section class="result-hero">
+        <span class="result-kicker">@(Model.Status == ApplicationStatus.Approved ? "已完成导师匹配" : "该录取已办理退出")</span>
+        <h2>@Model.TopicTitle</h2>
+        <p>@(Model.Status == ApplicationStatus.Approved ? "请在指导教师安排下开始毕业设计工作。" : "当前归属状态为已退出，如有疑问请联系指导教师。")</p>
+        <div class="result-teachers">
+            @foreach (var instructor in Model.Instructors.Split('、', StringSplitOptions.RemoveEmptyEntries))
+            {
+                <span class="result-teacher">
+                    <svg class="icon" style="width:14px;height:14px"><use href="/icons.svg#user"></use></svg>
+                    @instructor
+                </span>
+            }
+        </div>
+    </section>
+
+    <div class="split-grid" style="margin-top:18px">
+        <section class="panel panel-body">
+            <div class="prose-block">
+                <h3>个人陈述</h3>
+                <p>@Model.Statement</p>
+            </div>
+        </section>
+        <section class="panel panel-body">
+            <div class="timeline">
+                <div class="timeline-item">
+                    <span class="timeline-dot"></span>
+                    <div class="timeline-content">
+                        <strong>提交报名</strong>
+                        <small>@AppUi.DateTimeText(Model.CreatedAt)</small>
+                    </div>
+                </div>
+                <div class="timeline-item">
+                    <span class="timeline-dot"></span>
+                    <div class="timeline-content">
+                        <strong>审核通过</strong>
+                        <small>@AppUi.DateTimeText(Model.ReviewedAt)</small>
+                    </div>
+                </div>
+                <div class="timeline-item">
+                    <span class="timeline-dot"></span>
+                    <div class="timeline-content">
+                        <strong>@AppUi.ApplicationStatusText(Model.Status)</strong>
+                        <small>@(Model.StatusReason ?? "当前最终状态")</small>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+}

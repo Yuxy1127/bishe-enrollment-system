@@ -1,0 +1,184 @@
+@model DashboardDto
+@{
+    ViewData["Title"] = "工作台";
+}
+
+<div class="page-head">
+    <div>
+        <h2>@Model.GreetingName，今天从这里开始</h2>
+        <p>查看当前批次、待办事项与最近动态。所有关键操作都会记录到操作日志。</p>
+    </div>
+    @if (Model.CurrentBatch is not null)
+    {
+        <div class="page-actions">
+            <span class="status @(Model.CurrentBatch.RegistrationOpen ? "status-approved" : "status-pending")">
+                @(Model.CurrentBatch.RegistrationOpen ? "报名开放中" : "报名未开放")
+            </span>
+        </div>
+    }
+</div>
+
+@if (Model.CurrentBatch is not null)
+{
+    <section class="batch-ribbon">
+        <div class="batch-main">
+            <span class="batch-icon"><svg class="icon"><use href="/icons.svg#calendar-days"></use></svg></span>
+            <div>
+                <strong>@Model.CurrentBatch.Name</strong>
+                <small>@Model.CurrentBatch.AcademicYear 学年 · 每名学生可报 @Model.CurrentBatch.StudentApplicationLimit 个志愿</small>
+            </div>
+        </div>
+        <div class="batch-period">
+            <svg class="icon"><use href="/icons.svg#clock"></use></svg>
+            报名 @AppUi.ShortDate(Model.CurrentBatch.RegistrationStart) 至 @AppUi.ShortDate(Model.CurrentBatch.RegistrationEnd)
+        </div>
+    </section>
+}
+
+<section class="metric-grid">
+    @foreach (var metric in Model.Metrics)
+    {
+        <article class="metric-card">
+            <div class="metric-card-top">
+                <span class="metric-label">@metric.Label</span>
+                <span class="metric-icon @metric.Tone">
+                    <svg class="icon"><use href="/icons.svg#@metric.Icon"></use></svg>
+                </span>
+            </div>
+            <div class="metric-value">@metric.Value</div>
+            <div class="metric-hint">@metric.Hint</div>
+        </article>
+    }
+</section>
+
+<div class="dashboard-grid">
+    <div class="stack">
+        <section class="panel">
+            <div class="panel-header">
+                <div>
+                    <h3>近期课题</h3>
+                    <p>按更新时间展示可浏览的课题</p>
+                </div>
+                <a class="text-link" asp-controller="Topics" asp-action="Index">
+                    查看全部
+                    <svg class="icon"><use href="/icons.svg#arrow-right"></use></svg>
+                </a>
+            </div>
+            <div class="topic-list">
+                @if (Model.RecentTopics.Count == 0)
+                {
+                    <partial name="_EmptyState" model="@("暂无课题")" />
+                }
+                else
+                {
+                    @foreach (var topic in Model.RecentTopics)
+                    {
+                        var percent = topic.Capacity == 0 ? 0 : Math.Min(100, topic.ApprovedCount * 100 / topic.Capacity);
+                        <a class="topic-list-item" asp-controller="Topics" asp-action="Details" asp-route-id="@topic.Id">
+                            <div>
+                                <div class="topic-list-title">
+                                    <strong>@topic.Title</strong>
+                                    <span class="status @AppUi.TopicStatusClass(topic.Status, topic.ApprovedCount, topic.Capacity)">
+                                        @AppUi.TopicStatusText(topic.Status, topic.ApprovedCount, topic.Capacity)
+                                    </span>
+                                </div>
+                                <div class="topic-list-meta">
+                                    <span><svg class="icon"><use href="/icons.svg#users"></use></svg>@topic.Instructors</span>
+                                    <span>@topic.Major</span>
+                                    <span>@topic.PendingCount 份待审核</span>
+                                </div>
+                            </div>
+                            <div class="capacity-mini">
+                                <strong>@topic.ApprovedCount / @topic.Capacity</strong>
+                                <div class="progress @(topic.ApprovedCount >= topic.Capacity ? "is-full" : "")">
+                                    <span style="width:@percent%"></span>
+                                </div>
+                            </div>
+                        </a>
+                    }
+                }
+            </div>
+        </section>
+    </div>
+
+    <aside class="dashboard-side">
+        @if (Model.PendingReviews.Count > 0)
+        {
+            <section class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h3>待审核报名</h3>
+                        <p>优先处理审核期内的新报名</p>
+                    </div>
+                    <span class="status status-pending">@Model.PendingReviews.Count</span>
+                </div>
+                <div class="panel-body" style="display:grid;gap:13px">
+                    @foreach (var item in Model.PendingReviews.Take(4))
+                    {
+                        <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
+                            <div>
+                                <strong style="font-size:12px">@item.StudentName</strong>
+                                <div class="muted" style="font-size:10px">@item.TopicTitle</div>
+                            </div>
+                            <span class="muted nowrap" style="font-size:10px">@AppUi.ShortDate(item.CreatedAt)</span>
+                        </div>
+                    }
+                    <a class="btn btn-sm" asp-controller="Applications" asp-action="ReviewQueue" style="margin-top:3px">进入审核</a>
+                </div>
+            </section>
+        }
+
+        @if (Model.RecentApplications.Count > 0)
+        {
+            <section class="panel">
+                <div class="panel-header">
+                    <div><h3>我的报名动态</h3><p>最近提交或处理的报名</p></div>
+                    <a class="text-link" asp-controller="Applications" asp-action="My">全部</a>
+                </div>
+                <div class="panel-body" style="display:grid;gap:13px">
+                    @foreach (var item in Model.RecentApplications.Take(4))
+                    {
+                        <div>
+                            <div style="display:flex;justify-content:space-between;gap:10px">
+                                <strong style="font-size:12px">@item.TopicTitle</strong>
+                                <span class="status @AppUi.ApplicationStatusClass(item.Status)">@AppUi.ApplicationStatusText(item.Status)</span>
+                            </div>
+                            <div class="muted" style="font-size:10px;margin-top:2px">@item.Instructors</div>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+
+        @if (Model.PendingInvitations.Count > 0)
+        {
+            <section class="panel">
+                <div class="panel-header">
+                    <div><h3>联合指导邀请</h3><p>请及时确认是否参与</p></div>
+                    <span class="status status-blue">@Model.PendingInvitations.Count</span>
+                </div>
+                <div class="panel-body" style="display:grid;gap:10px">
+                    @foreach (var invitation in Model.PendingInvitations.Take(3))
+                    {
+                        <div>
+                            <strong style="font-size:12px">@invitation.TopicTitle</strong>
+                            <div class="muted" style="font-size:10px">@invitation.PrimaryTeacher 邀请 · @AppUi.ShortDate(invitation.InvitedAt)</div>
+                        </div>
+                    }
+                    <a class="btn btn-sm" asp-controller="Joint" asp-action="Invitations">查看邀请</a>
+                </div>
+            </section>
+        }
+
+        @if (Model.PendingReviews.Count == 0 && Model.RecentApplications.Count == 0 && Model.PendingInvitations.Count == 0)
+        {
+            <section class="panel">
+                <div class="empty-state" style="min-height:220px">
+                    <div class="empty-icon"><svg class="icon"><use href="/icons.svg#circle-check"></use></svg></div>
+                    <h3>暂无待办事项</h3>
+                    <p>当前没有需要您立即处理的工作。</p>
+                </div>
+            </section>
+        }
+    </aside>
+</div>

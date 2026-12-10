@@ -1,0 +1,10 @@
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "无权访问";
+}
+<div class="auth-simple-card" style="box-shadow:none;border:0;padding:0">
+    <div class="brand-mark"><svg class="icon"><use href="/icons.svg#lock-keyhole"></use></svg></div>
+    <h1>当前账号无权访问</h1>
+    <p>服务端权限校验已拒绝此操作，请联系管理员确认您的角色与权限。</p>
+    <a class="btn btn-primary" asp-controller="Home" asp-action="Index">返回工作台</a>
+</div>

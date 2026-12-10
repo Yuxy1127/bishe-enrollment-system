@@ -1,0 +1,61 @@
+@model IReadOnlyList<PermissionDto>
+@{
+    ViewData["Title"] = "角色授权";
+    var role = (RoleDto)ViewBag.Role;
+    var selected = ViewBag.Selected as IReadOnlySet<string> ?? new HashSet<string>();
+}
+
+<div class="page-head">
+    <div>
+        <h2>配置角色权限</h2>
+        <p>@role.Name · @role.Code。权限保存后由服务端在每个受保护请求中重新校验。</p>
+    </div>
+    <a class="btn btn-secondary" asp-action="Roles">返回角色列表</a>
+</div>
+
+<form asp-action="RolePermissions" asp-route-id="@role.Id" method="post">
+    <div class="panel">
+        <div class="panel-header">
+            <div><h3>权限点清单</h3><p>已选 @selected.Count 项，共 @Model.Count 项</p></div>
+            <div class="inline-actions">
+                <button type="button" class="btn btn-sm btn-secondary" id="selectAllPermissions">全选</button>
+                <button type="button" class="btn btn-sm btn-secondary" id="clearAllPermissions">清空</button>
+            </div>
+        </div>
+        <div class="panel-body">
+            <div class="permission-grid">
+                @foreach (var group in Model.GroupBy(x => x.Group))
+                {
+                    <section class="permission-group">
+                        <h4>@group.Key</h4>
+                        @foreach (var permission in group)
+                        {
+                            <label class="check-row">
+                                <input type="checkbox" name="permissionCodes" value="@permission.Code" checked="@selected.Contains(permission.Code)" />
+                                <span>
+                                    <strong>@permission.Name</strong>
+                                    <small>@permission.Code</small>
+                                </span>
+                            </label>
+                        }
+                    </section>
+                }
+            </div>
+        </div>
+        <div class="form-actions">
+            <a class="btn btn-secondary" asp-action="Roles">取消</a>
+            <button class="btn btn-primary" type="submit">保存角色权限</button>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        document.getElementById("selectAllPermissions")?.addEventListener("click", () => {
+            document.querySelectorAll('input[name="permissionCodes"]').forEach(x => x.checked = true);
+        });
+        document.getElementById("clearAllPermissions")?.addEventListener("click", () => {
+            document.querySelectorAll('input[name="permissionCodes"]').forEach(x => x.checked = false);
+        });
+    </script>
+}

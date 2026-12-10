@@ -1,0 +1,66 @@
+@model BatchFormViewModel
+@{
+    ViewData["Title"] = Model.Id.HasValue ? "编辑批次" : "新增批次";
+}
+
+<div class="page-head">
+    <div>
+        <h2>@ViewData["Title"]</h2>
+        <p>时间字段统一按系统本地时区展示与保存。审核结束时间不得早于报名结束时间。</p>
+    </div>
+    <a class="btn btn-secondary" asp-action="Batches">返回批次列表</a>
+</div>
+
+<div class="panel form-card">
+    <form asp-action="BatchForm" method="post" novalidate>
+        <input asp-for="Id" type="hidden" />
+        <div class="form-section">
+            <div asp-validation-summary="ModelOnly" class="alert alert-error" style="margin-bottom:18px"></div>
+            <div class="form-grid">
+                <div class="field">
+                    <label asp-for="AcademicYear" class="required"></label>
+                    <input asp-for="AcademicYear" placeholder="2026-2027" />
+                    <span asp-validation-for="AcademicYear" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="StudentApplicationLimit" class="required"></label>
+                    <input asp-for="StudentApplicationLimit" type="number" min="1" max="10" />
+                    <span asp-validation-for="StudentApplicationLimit" class="field-error"></span>
+                </div>
+                <div class="field span-2">
+                    <label asp-for="Name" class="required"></label>
+                    <input asp-for="Name" />
+                    <span asp-validation-for="Name" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="RegistrationStart" class="required"></label>
+                    <input asp-for="RegistrationStart" type="datetime-local" />
+                    <span asp-validation-for="RegistrationStart" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="RegistrationEnd" class="required"></label>
+                    <input asp-for="RegistrationEnd" type="datetime-local" />
+                    <span asp-validation-for="RegistrationEnd" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="ReviewStart" class="required"></label>
+                    <input asp-for="ReviewStart" type="datetime-local" />
+                    <span asp-validation-for="ReviewStart" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="ReviewEnd" class="required"></label>
+                    <input asp-for="ReviewEnd" type="datetime-local" />
+                    <span asp-validation-for="ReviewEnd" class="field-error"></span>
+                </div>
+                <label class="check-row span-2" style="max-width:420px">
+                    <input asp-for="IsOpen" />
+                    <span><strong>开放该批次</strong><small>关闭后学生不能提交报名，教师不能继续审核。</small></span>
+                </label>
+            </div>
+        </div>
+        <div class="form-actions">
+            <a class="btn btn-secondary" asp-action="Batches">取消</a>
+            <button type="submit" class="btn btn-primary">保存批次</button>
+        </div>
+    </form>
+</div>

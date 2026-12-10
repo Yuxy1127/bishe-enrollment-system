@@ -1,0 +1,242 @@
+@inject IAccountService AccountService
+@{
+    var permissions = User.Identity?.IsAuthenticated == true
+        ? await AccountService.GetPermissionsAsync(User.GetUserId())
+        : new HashSet<string>();
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    string Active(string targetController, params string[] targetActions)
+    {
+        if (!string.Equals(controller, targetController, StringComparison.OrdinalIgnoreCase)) return "";
+        return targetActions.Length == 0 || targetActions.Contains(action, StringComparer.OrdinalIgnoreCase) ? "is-active" : "";
+    }
+    var today = DateTime.Now.ToString("yyyy年MM月dd日");
+}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#163a35" />
+    <title>@ViewData["Title"] · 毕设双选</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar" id="sidebar">
+            <a class="brand" asp-controller="Home" asp-action="Index" aria-label="毕设双选首页">
+                <span class="brand-mark"><svg class="icon"><use href="/icons.svg#graduation-cap"></use></svg></span>
+                <span>
+                    <strong>毕设双选</strong>
+                    <small>Enrollment Console</small>
+                </span>
+            </a>
+
+            <nav class="side-nav" aria-label="主导航">
+                <div class="nav-group">
+                    <span class="nav-label">概览</span>
+                    <a class="nav-item @Active("Home")" asp-controller="Home" asp-action="Index">
+                        <svg class="icon"><use href="/icons.svg#layout-dashboard"></use></svg>
+                        <span>工作台</span>
+                    </a>
+                </div>
+
+                @if (permissions.Contains(PermissionCodes.TopicsView) ||
+                     permissions.Contains(PermissionCodes.ApplicationsViewOwn) ||
+                     permissions.Contains(PermissionCodes.ApplicationsReview) ||
+                     permissions.Contains(PermissionCodes.StudentResultView) ||
+                     permissions.Contains(PermissionCodes.TeacherStudentsView) ||
+                     permissions.Contains(PermissionCodes.JointRespond))
+                {
+                    <div class="nav-group">
+                        <span class="nav-label">选题与指导</span>
+                        @if (permissions.Contains(PermissionCodes.TopicsView))
+                        {
+                            <a class="nav-item @Active("Topics")" asp-controller="Topics" asp-action="Index">
+                                <svg class="icon"><use href="/icons.svg#book-open"></use></svg>
+                                <span>课题库</span>
+                            </a>
+                        }
+                        @if (permissions.Contains(PermissionCodes.ApplicationsViewOwn))
+                        {
+                            <a class="nav-item @Active("Applications", "My")" asp-controller="Applications" asp-action="My">
+                                <svg class="icon"><use href="/icons.svg#file-text"></use></svg>
+                                <span>我的报名</span>
+                            </a>
+                        }
+                        @if (permissions.Contains(PermissionCodes.ApplicationsReview))
+                        {
+                            <a class="nav-item @Active("Applications", "ReviewQueue", "Exit")" asp-controller="Applications" asp-action="ReviewQueue">
+                                <svg class="icon"><use href="/icons.svg#clipboard-check"></use></svg>
+                                <span>报名审核</span>
+                            </a>
+                        }
+                        @if (permissions.Contains(PermissionCodes.TeacherStudentsView))
+                        {
+                            <a class="nav-item @Active("Students")" asp-controller="Students" asp-action="MyStudents">
+                                <svg class="icon"><use href="/icons.svg#users"></use></svg>
+                                <span>指导的学生</span>
+                            </a>
+                        }
+                        @if (permissions.Contains(PermissionCodes.StudentResultView))
+                        {
+                            <a class="nav-item @Active("Applications", "Final")" asp-controller="Applications" asp-action="Final">
+                                <svg class="icon"><use href="/icons.svg#badge-check"></use></svg>
+                                <span>我的毕设</span>
+                            </a>
+                        }
+                        @if (permissions.Contains(PermissionCodes.JointRespond))
+                        {
+                            <a class="nav-item @Active("Joint")" asp-controller="Joint" asp-action="Invitations">
+                                <svg class="icon"><use href="/icons.svg#user-check"></use></svg>
+                                <span>联合指导</span>
+                            </a>
+                        }
+                    </div>
+                }
+
+                @if (permissions.Contains(PermissionCodes.UsersManage) ||
+                     permissions.Contains(PermissionCodes.RolesManage) ||
+                     permissions.Contains(PermissionCodes.BatchesManage) ||
+                     permissions.Contains(PermissionCodes.StatisticsView) ||
+                     permissions.Contains(PermissionCodes.LogsView) ||
+                     permissions.Contains(PermissionCodes.ExitRecordsView))
+                {
+                    <div class="nav-group">
+                        <span class="nav-label">系统管理</span>
+                        @if (permissions.Contains(PermissionCodes.UsersManage))
+                        {
+                            <a class="nav-item @Active("Admin", "Users", "CreateUser", "UserRoles")" asp-controller="Admin" asp-action="Users">
+                                <svg class="icon"><use href="/icons.svg#user-cog"></use></svg>
+                                <span>用户管理</span>
+                            </a>
+                        }
+                        @if (permissions.Contains(PermissionCodes.RolesManage))
+                        {
+                            <a class="nav-item @Active("Admin", "Roles", "RolePermissions")" asp-controller="Admin" asp-action="Roles">
+                                <svg class="icon"><use href="/icons.svg#shield-check"></use></svg>
+                                <span>角色与授权</span>
+                            </a>
+                        }
+                        @if (permissions.Contains(PermissionCodes.BatchesManage))
+                        {
+                            <a class="nav-item @Active("Admin", "Batches", "BatchForm")" asp-controller="Admin" asp-action="Batches">
+                                <svg class="icon"><use href="/icons.svg#calendar-days"></use></svg>
+                                <span>批次管理</span>
+                            </a>
+                        }
+                        @if (permissions.Contains(PermissionCodes.StatisticsView))
+                        {
+                            <a class="nav-item @Active("Admin", "Statistics")" asp-controller="Admin" asp-action="Statistics">
+                                <svg class="icon"><use href="/icons.svg#chart-no-axes-combined"></use></svg>
+                                <span>统计分析</span>
+                            </a>
+                        }
+                        @if (permissions.Contains(PermissionCodes.ExitRecordsView))
+                        {
+                            <a class="nav-item @Active("Applications", "ExitRecords")" asp-controller="Applications" asp-action="ExitRecords">
+                                <svg class="icon"><use href="/icons.svg#log-out"></use></svg>
+                                <span>退出记录</span>
+                            </a>
+                        }
+                        @if (permissions.Contains(PermissionCodes.LogsView))
+                        {
+                            <a class="nav-item @Active("Admin", "Logs")" asp-controller="Admin" asp-action="Logs">
+                                <svg class="icon"><use href="/icons.svg#history"></use></svg>
+                                <span>操作日志</span>
+                            </a>
+                        }
+                    </div>
+                }
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-note">
+                    <span class="pulse-dot"></span>
+                    <div>
+                        <strong>系统运行正常</strong>
+                        <small>SQL Server · RBAC0</small>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <div class="sidebar-scrim" id="sidebarScrim"></div>
+
+        <div class="app-main">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button type="button" class="icon-btn mobile-menu-btn" id="menuToggle" aria-label="打开导航">
+                        <svg class="icon"><use href="/icons.svg#menu"></use></svg>
+                    </button>
+                    <div class="page-context">
+                        <span class="page-eyebrow">@today</span>
+                        <h1>@ViewData["Title"]</h1>
+                    </div>
+                </div>
+                <div class="topbar-right">
+                    <a class="icon-btn help-btn" asp-controller="Home" asp-action="Index" title="返回工作台">
+                        <svg class="icon"><use href="/icons.svg#house"></use></svg>
+                    </a>
+                    <details class="user-menu">
+                        <summary>
+                            <span class="avatar">@AppUi.Initial(User.GetDisplayName())</span>
+                            <span class="user-meta">
+                                <strong>@User.GetDisplayName()</strong>
+                                <small>@User.GetAccount()</small>
+                            </span>
+                            <svg class="icon chevron"><use href="/icons.svg#chevron-down"></use></svg>
+                        </summary>
+                        <div class="user-popover">
+                            <a asp-controller="Account" asp-action="ChangePassword">
+                                <svg class="icon"><use href="/icons.svg#key-round"></use></svg>
+                                修改密码
+                            </a>
+                            <form asp-controller="Account" asp-action="Logout" method="post">
+                                <button type="submit" class="popover-link danger">
+                                    <svg class="icon"><use href="/icons.svg#log-out"></use></svg>
+                                    退出登录
+                                </button>
+                            </form>
+                        </div>
+                    </details>
+                </div>
+            </header>
+
+            <main class="page-content">
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+
+    @if (TempData["ToastMessage"] is string toastMessage)
+    {
+        <div class="toast @(TempData["ToastType"]?.ToString() == "error" ? "toast-error" : "toast-success")" id="toast">
+            <span class="toast-icon">
+                <svg class="icon"><use href="/icons.svg#@(TempData["ToastType"]?.ToString() == "error" ? "circle-alert" : "circle-check")"></use></svg>
+            </span>
+            <span>@toastMessage</span>
+            <button type="button" class="toast-close" aria-label="关闭通知">
+                <svg class="icon"><use href="/icons.svg#x"></use></svg>
+            </button>
+        </div>
+    }
+
+    <dialog class="confirm-dialog" id="confirmDialog">
+        <form method="dialog">
+            <div class="dialog-icon warning">
+                <svg class="icon"><use href="/icons.svg#triangle-alert"></use></svg>
+            </div>
+            <h2 id="confirmTitle">确认执行此操作？</h2>
+            <p id="confirmMessage">该操作提交后可能影响当前数据状态。</p>
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-secondary" id="confirmCancel">取消</button>
+                <button type="button" class="btn btn-danger" id="confirmOk">确认</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

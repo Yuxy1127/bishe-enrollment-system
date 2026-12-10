@@ -1,0 +1,66 @@
+@model TopicFormViewModel
+@{
+    var majors = ViewBag.Majors as string[] ?? [];
+    var isEdit = Model.Id.HasValue;
+}
+
+<div class="page-head">
+    <div>
+        <h2>@(isEdit ? "编辑课题" : "发布新课题")</h2>
+        <p>课题发布后即可被学生浏览。已有录取学生的课题不能编辑或撤回。</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-secondary" asp-action="Index">返回课题库</a>
+    </div>
+</div>
+
+<div class="panel form-card">
+    <form asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@Model.Id" method="post" novalidate>
+        <div class="form-section">
+            <div asp-validation-summary="ModelOnly" class="alert alert-error" style="margin-bottom:18px"></div>
+            <div class="form-grid">
+                <div class="field span-2">
+                    <label asp-for="Title" class="required"></label>
+                    <input asp-for="Title" placeholder="用清晰、具体的名称描述研究内容" />
+                    <span asp-validation-for="Title" class="field-error"></span>
+                </div>
+                <div class="field span-2">
+                    <label asp-for="Description" class="required"></label>
+                    <textarea asp-for="Description" placeholder="介绍课题背景、目标、拟开展的工作与预期成果"
+                              data-counter="#descriptionCount"></textarea>
+                    <div style="display:flex;justify-content:space-between">
+                        <span class="field-help">建议 100 至 500 字</span>
+                        <span class="field-help" id="descriptionCount">0 字</span>
+                    </div>
+                    <span asp-validation-for="Description" class="field-error"></span>
+                </div>
+                <div class="field span-2">
+                    <label asp-for="Requirements" class="required"></label>
+                    <textarea asp-for="Requirements" placeholder="说明先修课程、技能基础、投入时间与其他要求"></textarea>
+                    <span asp-validation-for="Requirements" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Capacity" class="required"></label>
+                    <input asp-for="Capacity" type="number" min="1" max="100" step="1" />
+                    <span class="field-help">名额为审核通过人数的硬上限。</span>
+                    <span asp-validation-for="Capacity" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Major" class="required"></label>
+                    <select asp-for="Major">
+                        <option value="">请选择专业</option>
+                        @foreach (var major in majors)
+                        {
+                            <option value="@major">@major</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Major" class="field-error"></span>
+                </div>
+            </div>
+        </div>
+        <div class="form-actions">
+            <a class="btn btn-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@Model.Id">取消</a>
+            <button type="submit" class="btn btn-primary">@(isEdit ? "保存修改" : "发布课题")</button>
+        </div>
+    </form>
+</div>

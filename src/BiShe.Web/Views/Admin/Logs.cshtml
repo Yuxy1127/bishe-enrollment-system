@@ -1,0 +1,56 @@
+@model IReadOnlyList<AuditLogDto>
+@{
+    ViewData["Title"] = "操作日志";
+}
+
+<div class="page-head">
+    <div>
+        <h2>操作日志</h2>
+        <p>查看关键操作的执行人、对象、时间与来源地址。日志仅允许管理员查询。</p>
+    </div>
+    <span class="summary-chip"><strong>@Model.Count</strong> 条最近记录</span>
+</div>
+
+<form method="get" class="filter-panel">
+    <div class="filter-row">
+        <div class="field field-wide">
+            <label for="keyword">搜索日志</label>
+            <input id="keyword" name="keyword" value="@ViewBag.Keyword" placeholder="操作、对象、内容或执行人" />
+        </div>
+        <div class="filter-actions">
+            <button class="btn btn-primary" type="submit"><svg class="icon"><use href="/icons.svg#search"></use></svg>搜索</button>
+            <a class="btn btn-secondary" asp-action="Logs">重置</a>
+        </div>
+    </div>
+</form>
+
+<div class="table-panel">
+    <div class="table-toolbar"><div><h3>审计记录</h3><p>按时间倒序，最多显示最近 200 条</p></div></div>
+    @if (Model.Count == 0)
+    {
+        <partial name="_EmptyState" model="@("暂无操作日志")" />
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr><th>时间</th><th>执行人</th><th>操作</th><th>对象</th><th>详情</th><th>来源 IP</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td class="nowrap">@AppUi.DateTimeText(item.CreatedAt)</td>
+                            <td>@item.UserName</td>
+                            <td><span class="mini-role">@item.Action</span></td>
+                            <td>@item.EntityType</td>
+                            <td style="max-width:420px">@item.Detail</td>
+                            <td>@(item.IpAddress ?? "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

@@ -1,0 +1,67 @@
+@model CreateUserViewModel
+@{
+    ViewData["Title"] = "新增用户";
+    var roles = ViewBag.Roles as IReadOnlyList<RoleDto> ?? [];
+}
+
+<div class="page-head">
+    <div>
+        <h2>新增用户</h2>
+        <p>创建登录账号并分配角色。账号创建后可在用户列表中继续调整授权。</p>
+    </div>
+    <a class="btn btn-secondary" asp-action="Users">返回用户列表</a>
+</div>
+
+<div class="panel form-card">
+    <form asp-action="CreateUser" method="post" novalidate>
+        <div class="form-section">
+            <div asp-validation-summary="ModelOnly" class="alert alert-error" style="margin-bottom:18px"></div>
+            <div class="form-grid">
+                <div class="field">
+                    <label asp-for="Account" class="required"></label>
+                    <input asp-for="Account" autocomplete="off" placeholder="学号、工号或管理账号" />
+                    <span asp-validation-for="Account" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Name" class="required"></label>
+                    <input asp-for="Name" placeholder="用户真实姓名" />
+                    <span asp-validation-for="Name" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Password" class="required"></label>
+                    <input asp-for="Password" autocomplete="new-password" placeholder="至少 8 个字符" />
+                    <span asp-validation-for="Password" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Email"></label>
+                    <input asp-for="Email" type="email" placeholder="name@example.edu.cn" />
+                    <span asp-validation-for="Email" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Major"></label>
+                    <input asp-for="Major" placeholder="学生专业，教师可留空" />
+                </div>
+            </div>
+        </div>
+        <div class="form-section">
+            <div class="form-section-head"><h3>角色分配</h3><p>角色决定用户可访问的功能与权限点</p></div>
+            <div class="selection-list">
+                @foreach (var role in roles)
+                {
+                    <label class="check-row">
+                        <input type="checkbox" name="RoleIds" value="@role.Id" checked="@Model.RoleIds.Contains(role.Id)" />
+                        <span>
+                            <strong>@role.Name <span class="mini-role">@role.Code</span></strong>
+                            <small>@role.Description</small>
+                        </span>
+                    </label>
+                }
+            </div>
+            <span asp-validation-for="RoleIds" class="field-error"></span>
+        </div>
+        <div class="form-actions">
+            <a class="btn btn-secondary" asp-action="Users">取消</a>
+            <button type="submit" class="btn btn-primary">创建用户</button>
+        </div>
+    </form>
+</div>

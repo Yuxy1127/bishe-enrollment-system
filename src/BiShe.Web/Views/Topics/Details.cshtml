@@ -1,0 +1,291 @@
+@model TopicDetailsDto
+@{
+    ViewData["Title"] = "课题详情";
+    var percent = Model.Capacity == 0 ? 0 : Math.Min(100, Model.ApprovedCount * 100 / Model.Capacity);
+    var isFull = Model.ApprovedCount >= Model.Capacity;
+    var canApply = (bool?)ViewBag.CanApply == true && Model.Status == TopicStatus.Published && !isFull;
+}
+
+<div class="page-head">
+    <div>
+        <h2>课题详情</h2>
+        <p>查看课题要求、指导教师团队与实时名额。</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-secondary" asp-action="Index">
+            <svg class="icon"><use href="/icons.svg#chevron-left"></use></svg>
+            返回课题库
+        </a>
+        @if (Model.CanManage)
+        {
+            <a class="btn" asp-action="Edit" asp-route-id="@Model.Id">
+                <svg class="icon"><use href="/icons.svg#pencil"></use></svg>
+                编辑课题
+            </a>
+        }
+    </div>
+</div>
+
+<div class="detail-layout">
+    <div class="detail-main">
+        <article class="panel detail-title-block">
+            <span class="status @AppUi.TopicStatusClass(Model.Status, Model.ApprovedCount, Model.Capacity)">
+                @AppUi.TopicStatusText(Model.Status, Model.ApprovedCount, Model.Capacity)
+            </span>
+            <h2>@Model.Title</h2>
+            <div class="detail-meta">
+                <span><svg class="icon"><use href="/icons.svg#users"></use></svg>@Model.Instructors</span>
+                <span><svg class="icon"><use href="/icons.svg#graduation-cap"></use></svg>@Model.Major</span>
+                <span><svg class="icon"><use href="/icons.svg#clock"></use></svg>更新于 @AppUi.DateTimeText(Model.UpdatedAt)</span>
+            </div>
+        </article>
+
+        <article class="panel panel-body">
+            <div class="prose-block">
+                <h3>课题简介</h3>
+                <p>@Model.Description</p>
+            </div>
+            <div class="prose-block">
+                <h3>对学生的要求</h3>
+                <p>@Model.Requirements</p>
+            </div>
+        </article>
+
+        @if (Model.CanManage)
+        {
+            <section class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h3>本题报名</h3>
+                        <p>仅参与该课题的指导教师可查看与管理</p>
+                    </div>
+                    <a class="text-link" asp-controller="Applications" asp-action="ReviewQueue" asp-route-keyword="@Model.Title">
+                        审核列表
+                        <svg class="icon"><use href="/icons.svg#arrow-right"></use></svg>
+                    </a>
+                </div>
+                @if (Model.Applications.Count == 0)
+                {
+                    <partial name="_EmptyState" model="@("本题暂无报名")" />
+                }
+                else
+                {
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>学生</th>
+                                    <th>个人陈述</th>
+                                    <th>状态</th>
+                                    <th>提交时间</th>
+                                    <th>审核人</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var application in Model.Applications)
+                                {
+                                    <tr>
+                                        <td>
+                                            <span class="cell-main">@application.StudentName</span>
+                                            <span class="cell-sub">@application.StudentAccount · @application.StudentMajor</span>
+                                        </td>
+                                        <td style="max-width:340px">@application.Statement</td>
+                                        <td><span class="status @AppUi.ApplicationStatusClass(application.Status)">@AppUi.ApplicationStatusText(application.Status)</span></td>
+                                        <td class="nowrap">@AppUi.DateTimeText(application.CreatedAt)</td>
+                                        <td>@(application.ReviewerName ?? "—")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        }
+    </div>
+
+    <aside class="detail-side">
+        <section class="panel capacity-block">
+            <h3 style="margin:0 0 10px">名额进度</h3>
+            <div class="capacity-number">
+                <strong>@Model.Remaining</strong>
+                <span>个名额剩余</span>
+            </div>
+            <div class="progress @(isFull ? "is-full" : "")">
+                <span style="width:@percent%"></span>
+            </div>
+            <div class="capacity-stats">
+                <div class="capacity-stat"><span>名额上限</span><strong>@Model.Capacity</strong></div>
+                <div class="capacity-stat"><span>审核通过</span><strong>@Model.ApprovedCount</strong></div>
+                <div class="capacity-stat"><span>待审核</span><strong>@Model.PendingCount</strong></div>
+                <div class="capacity-stat"><span>剩余名额</span><strong>@Model.Remaining</strong></div>
+            </div>
+        </section>
+
+        <section class="panel panel-body">
+            <div class="side-block">
+                <h3>指导教师</h3>
+                <div class="instructor-list">
+                    @foreach (var instructor in Model.Instructors)
+                    {
+                        <div class="instructor-item">
+                            <span class="instructor-avatar">@AppUi.Initial(instructor.Name)</span>
+                            <div class="instructor-info">
+                                <strong>@instructor.Name</strong>
+                                <small>工号 @instructor.Account</small>
+                            </div>
+                            <span class="mini-role">@AppUi.RoleText(instructor.AssignmentRole)</span>
+                            @if (Model.CanTransfer && instructor.AssignmentRole == TeacherAssignmentRole.Joint)
+                            {
+                                <form asp-action="RemoveJoint" method="post"
+                                      data-confirm="移除后该教师将失去本课题的管理权限，是否继续？"
+                                      data-confirm-title="确认移除联合指导教师？">
+                                    <input type="hidden" name="topicId" value="@Model.Id" />
+                                    <input type="hidden" name="assignmentId" value="@instructor.AssignmentId" />
+                                    <button type="submit" class="icon-btn" style="width:28px;height:28px" title="移除联合指导教师">
+                                        <svg class="icon" style="width:14px;height:14px"><use href="/icons.svg#x"></use></svg>
+                                    </button>
+                                </form>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+            @if (Model.CanInvite)
+            {
+                <button type="button" class="btn btn-secondary" style="width:100%;margin-top:12px" data-dialog-open="inviteDialog">
+                    <svg class="icon"><use href="/icons.svg#user-check"></use></svg>
+                    邀请联合指导
+                </button>
+            }
+            @if (Model.CanTransfer)
+            {
+                <button type="button" class="btn btn-secondary" style="width:100%;margin-top:8px" data-dialog-open="transferDialog">
+                    <svg class="icon"><use href="/icons.svg#rotate-ccw"></use></svg>
+                    移交主指导
+                </button>
+            }
+        </section>
+
+        <section class="panel panel-body">
+            <div class="action-stack">
+                @if (canApply)
+                {
+                    <button type="button" class="btn btn-primary" data-dialog-open="applyDialog">
+                        <svg class="icon"><use href="/icons.svg#send"></use></svg>
+                        提交报名
+                    </button>
+                }
+                else if (Model.Status == TopicStatus.Published && isFull)
+                {
+                    <button type="button" class="btn" disabled>名额已满</button>
+                }
+                @if (Model.CanManage)
+                {
+                    @if (Model.Status == TopicStatus.Published)
+                    {
+                        <form asp-action="Close" asp-route-id="@Model.Id" method="post"
+                              data-confirm="关闭后学生将不能继续提交新的报名，但已有待审核记录仍可处理。"
+                              data-confirm-title="提前关闭报名？">
+                            <button type="submit" class="btn btn-secondary" style="width:100%">
+                                <svg class="icon"><use href="/icons.svg#lock-keyhole"></use></svg>
+                                提前关闭报名
+                            </button>
+                        </form>
+                    }
+                    <form asp-action="Withdraw" asp-route-id="@Model.Id" method="post"
+                          data-confirm="撤回课题会使所有待审核报名失效。已有录取学生时系统会拒绝该操作。"
+                          data-confirm-title="确认撤回课题？">
+                        <button type="submit" class="btn btn-danger" style="width:100%">
+                            <svg class="icon"><use href="/icons.svg#triangle-alert"></use></svg>
+                            撤回课题
+                        </button>
+                    </form>
+                }
+            </div>
+        </section>
+
+        <div class="info-strip">
+            <svg class="icon"><use href="/icons.svg#shield-check"></use></svg>
+            <span>报名与审核权限由服务端实时校验。联合指导教师在本课题范围内享有协同管理权。</span>
+        </div>
+    </aside>
+</div>
+
+@if (canApply)
+{
+    <dialog class="modal" id="applyDialog">
+        <form asp-controller="Applications" asp-action="Submit" method="post">
+            <input type="hidden" name="topicId" value="@Model.Id" />
+            <div class="modal-head">
+                <div>
+                    <h2>报名 @Model.Title</h2>
+                    <p>个人陈述将提交给本题全部指导教师查看</p>
+                </div>
+                <button type="button" class="dialog-close" data-dialog-close><svg class="icon"><use href="/icons.svg#x"></use></svg></button>
+            </div>
+            <div class="modal-body">
+                <div class="field">
+                    <label for="statement" class="required">个人陈述</label>
+                    <textarea id="statement" name="statement" required minlength="10" maxlength="2000"
+                              placeholder="说明你的相关基础、兴趣方向与参与计划"
+                              data-counter="#statementCount"></textarea>
+                    <div style="display:flex;justify-content:space-between">
+                        <span class="field-help">至少 10 个字符</span>
+                        <span class="field-help" id="statementCount">0 字</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" data-dialog-close>取消</button>
+                <button type="submit" class="btn btn-primary">确认提交</button>
+            </div>
+        </form>
+    </dialog>
+}
+
+@if (Model.CanInvite)
+{
+    <dialog class="modal" id="inviteDialog">
+        <div class="modal-head">
+            <div><h2>邀请联合指导教师</h2><p>按姓名或工号检索，邀请需由对方接受后生效</p></div>
+            <button type="button" class="dialog-close" data-dialog-close><svg class="icon"><use href="/icons.svg#x"></use></svg></button>
+        </div>
+        <div class="modal-body">
+            <div class="field">
+                <label for="teacherSearch">教师姓名或工号</label>
+                <input id="teacherSearch" placeholder="输入姓名或工号开始检索" autocomplete="off" />
+            </div>
+            <div id="teacherResults" class="teacher-search-results" data-topic-id="@Model.Id"></div>
+            <div id="antiForgeryHolder" hidden>@Html.AntiForgeryToken()</div>
+        </div>
+    </dialog>
+}
+
+@if (Model.CanTransfer)
+{
+    <dialog class="modal" id="transferDialog">
+        <div class="modal-head">
+            <div><h2>移交主指导</h2><p>移交后您将成为联合指导教师，操作立即生效</p></div>
+            <button type="button" class="dialog-close" data-dialog-close><svg class="icon"><use href="/icons.svg#x"></use></svg></button>
+        </div>
+        <div class="modal-body">
+            @foreach (var instructor in Model.Instructors.Where(x => x.AssignmentRole == TeacherAssignmentRole.Joint))
+            {
+                <form asp-action="TransferPrimary" method="post" class="teacher-result" style="margin-bottom:8px"
+                      data-confirm="移交后您将失去主指导身份，是否继续？" data-confirm-title="确认移交主指导？">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <input type="hidden" name="teacherId" value="@instructor.TeacherId" />
+                    <span class="instructor-avatar">@AppUi.Initial(instructor.Name)</span>
+                    <span class="teacher-result-info">
+                        <strong>@instructor.Name</strong>
+                        <small>工号 @instructor.Account</small>
+                    </span>
+                    <button type="submit" class="btn btn-sm">设为主指导</button>
+                </form>
+            }
+        </div>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" data-dialog-close>关闭</button>
+        </div>
+    </dialog>
+}

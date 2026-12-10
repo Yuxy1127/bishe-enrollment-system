@@ -1,0 +1,42 @@
+# Build output
+**/bin/
+**/obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.swp
+
+# Local database and runtime files
+*.db
+*.db-shm
+*.db-wal
+*.mdf
+*.ldf
+*.log
+logs/
+work/
+NuGet/
+
+# Local/private configuration
+appsettings.*.local.json
+secrets.json
+*.pfx
+*.pem
+*.key
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Test and coverage output
+TestResults/
+coverage/
+*.coverage
+*.trx

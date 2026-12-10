@@ -1,0 +1,102 @@
+@model IReadOnlyList<UserSummaryDto>
+@{
+    ViewData["Title"] = "用户管理";
+}
+
+<div class="page-head">
+    <div>
+        <h2>用户管理</h2>
+        <p>维护账号、启停状态与角色分配。停用账号会立即阻止后续登录。</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-primary" asp-action="CreateUser">
+            <svg class="icon"><use href="/icons.svg#plus"></use></svg>
+            新增用户
+        </a>
+    </div>
+</div>
+
+@if (TempData["TempPassword"] is string tempPassword)
+{
+    <div class="alert alert-success" style="margin-bottom:16px">
+        <svg class="icon"><use href="/icons.svg#key-round"></use></svg>
+        临时密码已生成：<strong>@tempPassword</strong>。请仅交付给对应用户，并提醒其登录后修改。
+    </div>
+}
+
+<form method="get" class="filter-panel">
+    <div class="filter-row">
+        <div class="field field-wide">
+            <label for="keyword">搜索用户</label>
+            <input id="keyword" name="keyword" value="@ViewBag.Keyword" placeholder="账号、姓名或邮箱" />
+        </div>
+        <div class="filter-actions">
+            <button class="btn btn-primary" type="submit"><svg class="icon"><use href="/icons.svg#search"></use></svg>搜索</button>
+            <a class="btn btn-secondary" asp-action="Users">重置</a>
+        </div>
+    </div>
+</form>
+
+<div class="table-panel">
+    <div class="table-toolbar">
+        <div><h3>用户列表</h3><p>共 @Model.Count 个账号</p></div>
+    </div>
+    @if (Model.Count == 0)
+    {
+        <partial name="_EmptyState" model="@("没有找到用户")" />
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>用户</th>
+                        <th>角色</th>
+                        <th>专业</th>
+                        <th>邮箱</th>
+                        <th>状态</th>
+                        <th>创建时间</th>
+                        <th style="width:230px">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var user in Model)
+                    {
+                        <tr>
+                            <td><span class="cell-main">@user.Name</span><span class="cell-sub">@user.Account</span></td>
+                            <td>
+                                <div class="data-summary">
+                                    @foreach (var role in user.Roles)
+                                    {
+                                        <span class="mini-role">@role</span>
+                                    }
+                                </div>
+                            </td>
+                            <td>@(user.Major ?? "—")</td>
+                            <td>@(user.Email ?? "—")</td>
+                            <td><span class="status @(user.IsActive ? "status-approved" : "status-muted")">@(user.IsActive ? "启用" : "停用")</span></td>
+                            <td class="nowrap">@AppUi.DateTimeText(user.CreatedAt)</td>
+                            <td>
+                                <div class="cell-actions">
+                                    <a class="btn btn-quiet btn-sm" asp-action="UserRoles" asp-route-id="@user.Id">分配角色</a>
+                                    <form asp-action="ResetPassword" asp-route-id="@user.Id" method="post"
+                                          data-confirm="系统将生成新的随机密码，原密码立即失效。"
+                                          data-confirm-title="确认重置密码？">
+                                        <button type="submit" class="btn btn-quiet btn-sm">重置密码</button>
+                                    </form>
+                                    <form asp-action="ToggleUser" asp-route-id="@user.Id" method="post"
+                                          data-confirm="@(user.IsActive ? "停用后该账号将不能登录系统。" : "启用后该账号可恢复登录。")"
+                                          data-confirm-title="@(user.IsActive ? "确认停用账号？" : "确认启用账号？")">
+                                        <input type="hidden" name="isActive" value="@(!user.IsActive)" />
+                                        <button type="submit" class="btn btn-quiet btn-sm @(user.IsActive ? "btn-danger-quiet" : "")">@(user.IsActive ? "停用" : "启用")</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

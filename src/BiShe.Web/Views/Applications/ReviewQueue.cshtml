@@ -1,0 +1,179 @@
+@model IReadOnlyList<ReviewApplicationDto>
+@{
+    ViewData["Title"] = "报名审核";
+    var pendingCount = Model.Count(x => x.Status == ApplicationStatus.Pending);
+    var approvedCount = Model.Count(x => x.Status == ApplicationStatus.Approved);
+}
+
+<div class="page-head">
+    <div>
+        <h2>报名审核</h2>
+        <p>仅展示您参与指导的课题。审核通过受名额与唯一归属约束，并通过事务联动其他报名。</p>
+    </div>
+    <div class="page-actions">
+        <span class="summary-chip"><strong>@pendingCount</strong> 待审核</span>
+        <span class="summary-chip"><strong>@approvedCount</strong> 已录取</span>
+    </div>
+</div>
+
+<div class="filter-panel">
+    <form method="get" class="filter-row">
+        <div class="field field-wide">
+            <label for="keyword">搜索学生或课题</label>
+            <input id="keyword" name="keyword" value="@ViewBag.Keyword" placeholder="学生姓名、账号或课题名称" />
+        </div>
+        <div class="field">
+            <label for="status">报名状态</label>
+            <select id="status" name="status">
+                <option value="">全部状态</option>
+                <option value="Pending" selected="@(ViewBag.Status == "Pending" ? "selected" : null)">待审核</option>
+                <option value="Approved" selected="@(ViewBag.Status == "Approved" ? "selected" : null)">已录取</option>
+                <option value="Rejected" selected="@(ViewBag.Status == "Rejected" ? "selected" : null)">未通过</option>
+                <option value="Invalidated" selected="@(ViewBag.Status == "Invalidated" ? "selected" : null)">已失效</option>
+                <option value="Withdrawn" selected="@(ViewBag.Status == "Withdrawn" ? "selected" : null)">已撤回</option>
+                <option value="Exited" selected="@(ViewBag.Status == "Exited" ? "selected" : null)">已退出</option>
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button class="btn btn-primary" type="submit"><svg class="icon"><use href="/icons.svg#search"></use></svg>筛选</button>
+            <a class="btn btn-secondary" asp-action="ReviewQueue">重置</a>
+        </div>
+    </form>
+</div>
+
+<div class="table-panel">
+    <div class="table-toolbar">
+        <div><h3>报名清单</h3><p>共 @Model.Count 条记录</p></div>
+        <div class="segmented">
+            <a class="@(ViewBag.Status is null ? "is-active" : "")" asp-action="ReviewQueue">全部</a>
+            <a class="@(ViewBag.Status == "Pending" ? "is-active" : "")" asp-action="ReviewQueue" asp-route-status="Pending">待审核</a>
+            <a class="@(ViewBag.Status == "Approved" ? "is-active" : "")" asp-action="ReviewQueue" asp-route-status="Approved">已录取</a>
+        </div>
+    </div>
+    @if (Model.Count == 0)
+    {
+        <partial name="_EmptyState" model="@("当前没有符合条件的报名")" />
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th style="min-width:180px">学生</th>
+                        <th style="min-width:230px">课题</th>
+                        <th>我的身份</th>
+                        <th>状态</th>
+                        <th>提交时间</th>
+                        <th>审核信息</th>
+                        <th style="width:160px">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        var dialogId = $"review-{item.Id:N}";
+                        var exitId = $"exit-{item.Id:N}";
+                        <tr>
+                            <td>
+                                <span class="cell-main">@item.StudentName</span>
+                                <span class="cell-sub">@item.StudentAccount · @item.StudentMajor</span>
+                            </td>
+                            <td>
+                                <a class="cell-main" asp-controller="Topics" asp-action="Details" asp-route-id="@item.TopicId">@item.TopicTitle</a>
+                                <span class="cell-sub">@item.Instructors</span>
+                            </td>
+                            <td>@(item.MyAssignmentRole is null ? "—" : AppUi.RoleText(item.MyAssignmentRole.Value))</td>
+                            <td><span class="status @AppUi.ApplicationStatusClass(item.Status)">@AppUi.ApplicationStatusText(item.Status)</span></td>
+                            <td class="nowrap">@AppUi.DateTimeText(item.CreatedAt)</td>
+                            <td>
+                                <span class="cell-main">@(item.ReviewerName ?? "—")</span>
+                                <span class="cell-sub">@(item.ReviewedAt.HasValue ? AppUi.DateTimeText(item.ReviewedAt) : "尚未审核")</span>
+                            </td>
+                            <td>
+                                <div class="cell-actions">
+                                    <button type="button" class="btn btn-quiet btn-sm" data-dialog-open="@dialogId">
+                                        <svg class="icon"><use href="/icons.svg#eye"></use></svg>
+                                        查看
+                                    </button>
+                                    @if (item.Status == ApplicationStatus.Pending)
+                                    {
+                                        <button type="button" class="btn btn-sm" data-dialog-open="@dialogId">审核</button>
+                                    }
+                                    else if (item.Status == ApplicationStatus.Approved)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-danger-quiet" data-dialog-open="@exitId">退出</button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+
+                        <dialog class="modal" id="@dialogId">
+                            <form asp-action="Review" method="post"
+                                  data-confirm="审核结果提交后将立即生效，并可能使该学生的其他待审核报名失效。"
+                                  data-confirm-title="确认提交审核结果？">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <div class="modal-head">
+                                    <div><h2>@item.StudentName 的报名</h2><p>@item.TopicTitle</p></div>
+                                    <button type="button" class="dialog-close" data-dialog-close><svg class="icon"><use href="/icons.svg#x"></use></svg></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="data-summary" style="margin-bottom:14px">
+                                        <span class="summary-chip">@item.StudentAccount</span>
+                                        <span class="summary-chip">@item.StudentMajor</span>
+                                        <span class="status @AppUi.ApplicationStatusClass(item.Status)">@AppUi.ApplicationStatusText(item.Status)</span>
+                                    </div>
+                                    <div class="label">个人陈述</div>
+                                    <div class="statement-box">@item.Statement</div>
+                                    <div class="field" style="margin-top:16px">
+                                        <label for="comment-@item.Id">审核意见</label>
+                                        <textarea id="comment-@item.Id" name="comment" maxlength="500"
+                                                  placeholder="审核不通过时请填写具体意见">@item.ReviewComment</textarea>
+                                    </div>
+                                </div>
+                                <div class="modal-actions">
+                                    <button type="button" class="btn btn-secondary" data-dialog-close>关闭</button>
+                                    @if (item.Status == ApplicationStatus.Pending)
+                                    {
+                                        <button type="submit" name="approve" value="false" class="btn btn-danger">不通过</button>
+                                        <button type="submit" name="approve" value="true" class="btn btn-primary">通过</button>
+                                    }
+                                </div>
+                            </form>
+                        </dialog>
+
+                        @if (item.Status == ApplicationStatus.Approved)
+                        {
+                            <dialog class="modal" id="@exitId">
+                                <form asp-action="Exit" method="post"
+                                      data-confirm="退出后该名额将释放，此操作会记录办理人与时间，是否继续？"
+                                      data-confirm-title="二次确认办理退出？">
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <div class="modal-head">
+                                        <div><h2>办理学生退出</h2><p>@item.StudentName · @item.TopicTitle</p></div>
+                                        <button type="button" class="dialog-close" data-dialog-close><svg class="icon"><use href="/icons.svg#x"></use></svg></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <div class="info-strip" style="margin-bottom:15px">
+                                            <svg class="icon"><use href="/icons.svg#triangle-alert"></use></svg>
+                                            <span>退出仅由该课题的指导教师办理。学生端没有退出入口，办理后状态变为“已退出”。</span>
+                                        </div>
+                                        <div class="field">
+                                            <label for="reason-@item.Id" class="required">退出原因</label>
+                                            <textarea id="reason-@item.Id" name="reason" required minlength="5" maxlength="500"
+                                                      placeholder="记录线下沟通结果与退出原因"></textarea>
+                                        </div>
+                                    </div>
+                                    <div class="modal-actions">
+                                        <button type="button" class="btn btn-secondary" data-dialog-close>取消</button>
+                                        <button type="submit" class="btn btn-danger">确认办理退出</button>
+                                    </div>
+                                </form>
+                            </dialog>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

@@ -1,0 +1,170 @@
+@model PagedResult<TopicSummaryDto>
+@inject IAccountService AccountService
+@{
+    ViewData["Title"] = "课题库";
+    var majors = ViewBag.Majors as string[] ?? [];
+    var permissions = await AccountService.GetPermissionsAsync(User.GetUserId());
+}
+
+<div class="page-head">
+    <div>
+        <h2>课题库</h2>
+        <p>按专业、教师、关键词或状态筛选课题，查看名额与报名进展。</p>
+    </div>
+    @if (permissions.Contains(PermissionCodes.TopicsCreate))
+    {
+        <div class="page-actions">
+            <a class="btn btn-primary" asp-action="Create">
+                <svg class="icon"><use href="/icons.svg#plus"></use></svg>
+                发布课题
+            </a>
+        </div>
+    }
+</div>
+
+<form method="get" class="filter-panel">
+    <div class="filter-row">
+        <div class="field field-wide">
+            <label for="keyword">关键词</label>
+            <input id="keyword" name="keyword" value="@ViewBag.Keyword" placeholder="搜索题目、简介或要求" />
+        </div>
+        <div class="field">
+            <label for="major">面向专业</label>
+            <select id="major" name="major">
+                <option value="">全部专业</option>
+                @foreach (var item in majors)
+                {
+                    <option value="@item" selected="@(ViewBag.Major == item ? "selected" : null)">@item</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="teacher">指导教师</label>
+            <input id="teacher" name="teacher" value="@ViewBag.Teacher" placeholder="姓名" />
+        </div>
+        <div class="field">
+            <label for="status">状态</label>
+            <select id="status" name="status">
+                <option value="">全部状态</option>
+                <option value="published" selected="@(ViewBag.Status == "published" ? "selected" : null)">报名中</option>
+                <option value="full" selected="@(ViewBag.Status == "full" ? "selected" : null)">已满额</option>
+                <option value="closed" selected="@(ViewBag.Status == "closed" ? "selected" : null)">已关闭</option>
+                <option value="withdrawn" selected="@(ViewBag.Status == "withdrawn" ? "selected" : null)">已撤回</option>
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-primary">
+                <svg class="icon"><use href="/icons.svg#search"></use></svg>
+                筛选
+            </button>
+            <a class="btn btn-secondary" asp-action="Index">重置</a>
+        </div>
+    </div>
+</form>
+
+<div class="table-panel">
+    <div class="table-toolbar">
+        <div>
+            <h3>课题列表</h3>
+            <p>共找到 @Model.TotalCount 个课题</p>
+        </div>
+        <div class="data-summary">
+            <span class="summary-chip"><strong>@Model.Items.Count(x => x.Status == TopicStatus.Published)</strong> 报名中</span>
+            <span class="summary-chip"><strong>@Model.Items.Count(x => x.ApprovedCount >= x.Capacity)</strong> 已满额</span>
+        </div>
+    </div>
+
+    @if (Model.Items.Count == 0)
+    {
+        <partial name="_EmptyState" model="@("没有找到符合条件的课题")" />
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th style="min-width:290px">课题</th>
+                        <th>指导教师</th>
+                        <th>面向专业</th>
+                        <th>报名进度</th>
+                        <th>状态</th>
+                        <th>更新时间</th>
+                        <th style="width:120px">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var topic in Model.Items)
+                    {
+                        var percent = topic.Capacity == 0 ? 0 : Math.Min(100, topic.ApprovedCount * 100 / topic.Capacity);
+                        <tr>
+                            <td>
+                                <a class="cell-main" asp-action="Details" asp-route-id="@topic.Id">@topic.Title</a>
+                                <span class="cell-sub">@topic.Description</span>
+                            </td>
+                            <td>@topic.Instructors</td>
+                            <td>@topic.Major</td>
+                            <td style="min-width:135px">
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                                    <span>@topic.ApprovedCount / @topic.Capacity</span>
+                                    <span class="muted" style="font-size:10px">@topic.PendingCount 待审</span>
+                                </div>
+                                <div class="progress @(topic.ApprovedCount >= topic.Capacity ? "is-full" : "")" style="margin-top:5px">
+                                    <span style="width:@percent%"></span>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="status @AppUi.TopicStatusClass(topic.Status, topic.ApprovedCount, topic.Capacity)">
+                                    @AppUi.TopicStatusText(topic.Status, topic.ApprovedCount, topic.Capacity)
+                                </span>
+                            </td>
+                            <td class="nowrap muted">@AppUi.DateTimeText(topic.UpdatedAt)</td>
+                            <td>
+                                <div class="cell-actions">
+                                    <a class="text-link" asp-action="Details" asp-route-id="@topic.Id">
+                                        查看
+                                        <svg class="icon"><use href="/icons.svg#chevron-right"></use></svg>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pagination">
+            <span class="pagination-info">第 @Model.Page / @Model.TotalPages 页，共 @Model.TotalCount 条</span>
+            <div class="pager">
+                <a class="page-btn @(!Model.HasPrevious ? "is-disabled" : "")"
+                   asp-action="Index"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-major="@ViewBag.Major"
+                   asp-route-teacher="@ViewBag.Teacher"
+                   asp-route-status="@ViewBag.Status"
+                   asp-route-page="@(Model.Page - 1)">
+                    <svg class="icon"><use href="/icons.svg#chevron-left"></use></svg>
+                </a>
+                @for (var pageNumber = Math.Max(1, Model.Page - 2); pageNumber <= Math.Min(Model.TotalPages, Model.Page + 2); pageNumber++)
+                {
+                    <a class="page-btn @(pageNumber == Model.Page ? "is-current" : "")"
+                       asp-action="Index"
+                       asp-route-keyword="@ViewBag.Keyword"
+                       asp-route-major="@ViewBag.Major"
+                       asp-route-teacher="@ViewBag.Teacher"
+                       asp-route-status="@ViewBag.Status"
+                       asp-route-page="@pageNumber">@pageNumber</a>
+                }
+                <a class="page-btn @(!Model.HasNext ? "is-disabled" : "")"
+                   asp-action="Index"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-major="@ViewBag.Major"
+                   asp-route-teacher="@ViewBag.Teacher"
+                   asp-route-status="@ViewBag.Status"
+                   asp-route-page="@(Model.Page + 1)">
+                    <svg class="icon"><use href="/icons.svg#chevron-right"></use></svg>
+                </a>
+            </div>
+        </div>
+    }
+</div>

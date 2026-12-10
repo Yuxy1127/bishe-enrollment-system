@@ -1,0 +1,56 @@
+@model IReadOnlyList<BatchDto>
+@{
+    ViewData["Title"] = "批次管理";
+}
+
+<div class="page-head">
+    <div>
+        <h2>批次管理</h2>
+        <p>配置学年、报名与审核时间、学生志愿数和结果发布状态。</p>
+    </div>
+    <a class="btn btn-primary" asp-action="BatchForm">
+        <svg class="icon"><use href="/icons.svg#plus"></use></svg>
+        新增批次
+    </a>
+</div>
+
+<div class="stack">
+    @foreach (var batch in Model)
+    {
+        <section class="panel panel-body">
+            <div class="application-head">
+                <div>
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                        <span class="status @(batch.IsOpen ? "status-approved" : "status-muted")">@(batch.IsOpen ? "开放" : "关闭")</span>
+                        @if (batch.ResultsPublished)
+                        {
+                            <span class="status status-blue">结果已发布</span>
+                        }
+                    </div>
+                    <h3 class="application-title" style="margin-top:8px">@batch.Name</h3>
+                    <div class="application-meta">
+                        <span>学年 @batch.AcademicYear</span>
+                        <span>学生志愿上限 @batch.StudentApplicationLimit</span>
+                    </div>
+                </div>
+                <div class="inline-actions">
+                    <a class="btn btn-sm btn-secondary" asp-action="BatchForm" asp-route-id="@batch.Id">编辑配置</a>
+                    <form asp-action="PublishResults" asp-route-id="@batch.Id" method="post"
+                          data-confirm="@(batch.ResultsPublished ? "撤回发布后学生将不能继续查看批次结果。" : "发布后学生可查看最终归属结果。审核期结束前系统会拒绝发布。")"
+                          data-confirm-title="@(batch.ResultsPublished ? "撤回结果发布？" : "发布最终结果？")">
+                        <input type="hidden" name="published" value="@(!batch.ResultsPublished)" />
+                        <button type="submit" class="btn btn-sm @(batch.ResultsPublished ? "btn-secondary" : "btn-primary")">
+                            @(batch.ResultsPublished ? "撤回发布" : "发布结果")
+                        </button>
+                    </form>
+                </div>
+            </div>
+            <div class="capacity-stats" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-top:18px">
+                <div class="capacity-stat"><span>报名开始</span><strong style="font-size:11px">@AppUi.DateTimeText(batch.RegistrationStart)</strong></div>
+                <div class="capacity-stat"><span>报名结束</span><strong style="font-size:11px">@AppUi.DateTimeText(batch.RegistrationEnd)</strong></div>
+                <div class="capacity-stat"><span>审核开始</span><strong style="font-size:11px">@AppUi.DateTimeText(batch.ReviewStart)</strong></div>
+                <div class="capacity-stat"><span>审核结束</span><strong style="font-size:11px">@AppUi.DateTimeText(batch.ReviewEnd)</strong></div>
+            </div>
+        </section>
+    }
+</div>

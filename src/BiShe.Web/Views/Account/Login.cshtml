@@ -1,0 +1,57 @@
+@model LoginViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "登录";
+}
+
+<span class="auth-kicker">统一身份入口</span>
+<h1 style="margin-top:16px">欢迎回来</h1>
+<p class="lead">使用学校分配的账号登录，进入毕业设计双选工作台。</p>
+
+<form asp-action="Login" method="post" class="auth-form" novalidate>
+    <input asp-for="ReturnUrl" type="hidden" />
+    <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
+
+    <div class="field">
+        <label asp-for="Account" class="required"></label>
+        <input asp-for="Account" autocomplete="username" placeholder="请输入学号或工号" autofocus />
+        <span asp-validation-for="Account" class="field-error"></span>
+    </div>
+
+    <div class="field">
+        <label asp-for="Password" class="required"></label>
+        <input asp-for="Password" autocomplete="current-password" placeholder="请输入登录密码" />
+        <span asp-validation-for="Password" class="field-error"></span>
+    </div>
+
+    <div class="auth-options">
+        <label class="checkbox">
+            <input asp-for="RememberMe" />
+            <span>保持登录状态</span>
+        </label>
+        <span class="muted" style="font-size:11px">忘记密码请联系教务管理员</span>
+    </div>
+
+    <button type="submit" class="btn btn-primary auth-submit">
+        登录系统
+        <svg class="icon"><use href="/icons.svg#arrow-right"></use></svg>
+    </button>
+</form>
+
+<div class="demo-accounts">
+    <span>演示账号，点击自动填入</span>
+    <div class="demo-account-grid">
+        <button type="button" class="demo-account" data-account="admin" data-password="Admin@@123">
+            <strong>管理员</strong>
+            <small>admin</small>
+        </button>
+        <button type="button" class="demo-account" data-account="t1001" data-password="Teacher@@123">
+            <strong>教师</strong>
+            <small>t1001</small>
+        </button>
+        <button type="button" class="demo-account" data-account="s2023001" data-password="Student@@123">
+            <strong>学生</strong>
+            <small>s2023001</small>
+        </button>
+    </div>
+</div>

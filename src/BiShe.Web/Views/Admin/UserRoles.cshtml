@@ -1,0 +1,38 @@
+@{
+    ViewData["Title"] = "用户授权";
+    var user = (UserSummaryDto)ViewBag.User;
+    var roles = ViewBag.Roles as IReadOnlyList<RoleDto> ?? [];
+    var selected = ViewBag.Selected as IReadOnlySet<Guid> ?? new HashSet<Guid>();
+}
+
+<div class="page-head">
+    <div>
+        <h2>分配用户角色</h2>
+        <p>@user.Name · @user.Account。保存后新权限将在下一次服务端校验时生效。</p>
+    </div>
+    <a class="btn btn-secondary" asp-action="Users">返回用户列表</a>
+</div>
+
+<div class="panel form-card">
+    <form asp-action="UserRoles" asp-route-id="@user.Id" method="post">
+        <div class="form-section">
+            <div class="form-section-head"><h3>可用角色</h3><p>用户可同时拥有多个角色，其权限为所有角色的并集</p></div>
+            <div class="selection-list">
+                @foreach (var role in roles)
+                {
+                    <label class="check-row">
+                        <input type="checkbox" name="roleIds" value="@role.Id" checked="@selected.Contains(role.Id)" />
+                        <span>
+                            <strong>@role.Name <span class="mini-role">@role.Code</span></strong>
+                            <small>@role.Description · @role.PermissionCount 项权限</small>
+                        </span>
+                    </label>
+                }
+            </div>
+        </div>
+        <div class="form-actions">
+            <a class="btn btn-secondary" asp-action="Users">取消</a>
+            <button type="submit" class="btn btn-primary">保存角色分配</button>
+        </div>
+    </form>
+</div>

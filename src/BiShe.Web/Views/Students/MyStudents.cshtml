@@ -1,0 +1,74 @@
+@model IReadOnlyList<MyStudentDto>
+@{
+    ViewData["Title"] = "指导的学生";
+    var managedTopics = ViewBag.ManagedTopics as IReadOnlyList<TopicSummaryDto> ?? [];
+}
+
+<div class="page-head">
+    <div>
+        <h2>指导的学生</h2>
+        <p>区分主指导与联合指导身份，仅展示您参与课题下已录取的学生。</p>
+    </div>
+    <div class="page-actions">
+        <span class="summary-chip"><strong>@Model.Count</strong> 名已录取学生</span>
+        <a class="btn btn-primary" asp-controller="Topics" asp-action="Index">查看课题库</a>
+    </div>
+</div>
+
+<div class="metric-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+    <div class="metric-card">
+        <div class="metric-card-top"><span class="metric-label">参与课题</span><span class="metric-icon"><svg class="icon"><use href="/icons.svg#book-open"></use></svg></span></div>
+        <div class="metric-value">@managedTopics.Count</div>
+        <div class="metric-hint">主指导与联合指导合计</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-card-top"><span class="metric-label">主指导身份</span><span class="metric-icon green"><svg class="icon"><use href="/icons.svg#user-check"></use></svg></span></div>
+        <div class="metric-value">@Model.Count(x => x.AssignmentRole == TeacherAssignmentRole.Primary)</div>
+        <div class="metric-hint">由您担任主指导的录取学生</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-card-top"><span class="metric-label">联合指导身份</span><span class="metric-icon navy"><svg class="icon"><use href="/icons.svg#users"></use></svg></span></div>
+        <div class="metric-value">@Model.Count(x => x.AssignmentRole == TeacherAssignmentRole.Joint)</div>
+        <div class="metric-hint">协同管理的学生</div>
+    </div>
+</div>
+
+<div class="table-panel">
+    <div class="table-toolbar">
+        <div><h3>学生清单</h3><p>按录取时间倒序</p></div>
+    </div>
+    @if (Model.Count == 0)
+    {
+        <partial name="_EmptyState" model="@("还没有已录取的学生")" />
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>学生</th>
+                        <th>专业</th>
+                        <th>课题</th>
+                        <th>我的身份</th>
+                        <th>状态</th>
+                        <th>录取时间</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td><span class="cell-main">@item.StudentName</span><span class="cell-sub">@item.StudentAccount</span></td>
+                            <td>@(item.Major ?? "—")</td>
+                            <td>@item.TopicTitle</td>
+                            <td><span class="mini-role">@AppUi.RoleText(item.AssignmentRole)</span></td>
+                            <td><span class="status @AppUi.ApplicationStatusClass(item.Status)">@AppUi.ApplicationStatusText(item.Status)</span></td>
+                            <td class="nowrap">@AppUi.DateTimeText(item.ApprovedAt)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

@@ -1,0 +1,51 @@
+@model IReadOnlyList<ReviewApplicationDto>
+@{
+    ViewData["Title"] = "退出记录";
+}
+
+<div class="page-head">
+    <div>
+        <h2>退出记录</h2>
+        <p>查询已办理退出的报名、办理人与时间，用于异常追溯和名额核对。</p>
+    </div>
+</div>
+
+<div class="table-panel">
+    <div class="table-toolbar">
+        <div><h3>已退出报名</h3><p>共 @Model.Count 条记录</p></div>
+    </div>
+    @if (Model.Count == 0)
+    {
+        <partial name="_EmptyState" model="@("暂无退出记录")" />
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>学生</th>
+                        <th>课题</th>
+                        <th>指导教师</th>
+                        <th>办理人</th>
+                        <th>办理时间</th>
+                        <th>退出原因</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td><span class="cell-main">@item.StudentName</span><span class="cell-sub">@item.StudentAccount</span></td>
+                            <td>@item.TopicTitle</td>
+                            <td>@item.Instructors</td>
+                            <td>@(item.ExitOperatorName ?? "—")</td>
+                            <td class="nowrap">@AppUi.DateTimeText(item.ExitedAt)</td>
+                            <td>@item.ExitReason</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

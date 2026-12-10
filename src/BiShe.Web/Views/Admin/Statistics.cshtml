@@ -1,0 +1,92 @@
+@model StatisticsDto
+@{
+    ViewData["Title"] = "统计分析";
+    var maxApplications = Math.Max(1, Model.TopicRows.Count == 0 ? 1 : Model.TopicRows.Max(x => x.ApprovedCount + x.PendingCount));
+}
+
+<div class="page-head">
+    <div>
+        <h2>全局统计</h2>
+        <p>查看课题规模、报名进度、录取率与尚未匹配的学生名单。</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-primary" asp-action="Export">
+            <svg class="icon"><use href="/icons.svg#download"></use></svg>
+            导出报名名单
+        </a>
+    </div>
+</div>
+
+<section class="metric-grid">
+    <div class="metric-card">
+        <div class="metric-card-top"><span class="metric-label">有效课题</span><span class="metric-icon"><svg class="icon"><use href="/icons.svg#layers"></use></svg></span></div>
+        <div class="metric-value">@Model.TopicCount</div>
+        <div class="metric-hint">不含已撤回课题</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-card-top"><span class="metric-label">报名总数</span><span class="metric-icon navy"><svg class="icon"><use href="/icons.svg#file-text"></use></svg></span></div>
+        <div class="metric-value">@Model.ApplicationCount</div>
+        <div class="metric-hint">其中 @Model.PendingCount 份待审核</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-card-top"><span class="metric-label">已录取</span><span class="metric-icon green"><svg class="icon"><use href="/icons.svg#badge-check"></use></svg></span></div>
+        <div class="metric-value">@Model.ApprovedCount</div>
+        <div class="metric-hint">占学生总数 @Model.MatchRate%</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-card-top"><span class="metric-label">未匹配学生</span><span class="metric-icon amber"><svg class="icon"><use href="/icons.svg#user"></use></svg></span></div>
+        <div class="metric-value">@Model.UnmatchedStudents.Count</div>
+        <div class="metric-hint">需要继续关注的学生</div>
+    </div>
+</section>
+
+<div class="split-grid" style="grid-template-columns:minmax(0,1.4fr) minmax(320px,.6fr)">
+    <section class="table-panel">
+        <div class="table-toolbar"><div><h3>课题报名分布</h3><p>按录取与待审核人数展示</p></div></div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th>课题</th><th>指导教师</th><th>录取 / 名额</th><th>待审核</th><th style="width:150px">进度</th></tr></thead>
+                <tbody>
+                    @foreach (var topic in Model.TopicRows)
+                    {
+                        var total = topic.ApprovedCount + topic.PendingCount;
+                        var percent = Math.Min(100, total * 100 / maxApplications);
+                        <tr>
+                            <td><span class="cell-main">@topic.Title</span><span class="cell-sub">@topic.Major</span></td>
+                            <td>@topic.Instructors</td>
+                            <td>@topic.ApprovedCount / @topic.Capacity</td>
+                            <td>@topic.PendingCount</td>
+                            <td><div class="progress"><span style="width:@percent%"></span></div></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="table-panel">
+        <div class="table-toolbar"><div><h3>未匹配学生</h3><p>尚未产生录取归属</p></div></div>
+        @if (Model.UnmatchedStudents.Count == 0)
+        {
+            <partial name="_EmptyState" model="@("全部学生已完成匹配")" />
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead><tr><th>学生</th><th>专业</th><th>状态</th></tr></thead>
+                    <tbody>
+                        @foreach (var student in Model.UnmatchedStudents)
+                        {
+                            <tr>
+                                <td><span class="cell-main">@student.StudentName</span><span class="cell-sub">@student.StudentAccount</span></td>
+                                <td>@student.Major</td>
+                                <td><span class="status status-pending">@student.Status</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>
