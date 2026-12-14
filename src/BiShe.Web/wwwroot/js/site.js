@@ -94,56 +94,6 @@
     update();
   });
 
-  const teacherSearch = document.getElementById("teacherSearch");
-  const teacherResults = document.getElementById("teacherResults");
-  if (teacherSearch && teacherResults) {
-    const token = document.querySelector("#antiForgeryHolder input")?.value || "";
-    teacherResults.dataset.token = token;
-    let timer = null;
-    const search = async () => {
-      const keyword = teacherSearch.value.trim();
-      teacherResults.innerHTML = '<div class="empty-mini">正在检索教师…</div>';
-      try {
-        const response = await fetch(`/Topics/TeacherLookup?keyword=${encodeURIComponent(keyword)}`);
-        if (!response.ok) throw new Error("request failed");
-        const items = await response.json();
-        if (!items.length) {
-          teacherResults.innerHTML = '<div class="empty-mini">没有找到匹配的教师</div>';
-          return;
-        }
-        const topicId = teacherResults.dataset.topicId;
-        teacherResults.innerHTML = items.map((item) => `
-          <form method="post" action="/Topics/Invite" class="teacher-result">
-            <input type="hidden" name="__RequestVerificationToken" value="${teacherResults.dataset.token || ""}">
-            <input type="hidden" name="id" value="${topicId}">
-            <input type="hidden" name="teacherId" value="${item.id}">
-            <span class="instructor-avatar">${escapeHtml((item.name || "教").slice(0, 1))}</span>
-            <span class="teacher-result-info">
-              <strong>${escapeHtml(item.name)}</strong>
-              <small>工号 ${escapeHtml(item.account)}</small>
-            </span>
-            <button class="btn btn-sm btn-primary" type="submit">邀请</button>
-          </form>
-        `).join("");
-      } catch {
-        teacherResults.innerHTML = '<div class="empty-mini">检索暂时不可用，请稍后重试</div>';
-      }
-    };
-    teacherSearch.addEventListener("input", () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(search, 280);
-    });
-    search();
-  }
-
-  const escapeHtml = (value) =>
-    String(value)
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("'", "&#039;");
-
   document.querySelectorAll("input, textarea, select").forEach((field) => {
     field.addEventListener("blur", () => {
       if (field.matches(":invalid")) field.classList.add("input-validation-error");

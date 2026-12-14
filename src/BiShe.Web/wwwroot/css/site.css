@@ -2112,47 +2112,6 @@ table.data-table {
   font-size: 12px;
 }
 
-.teacher-search-results {
-  display: grid;
-  max-height: 220px;
-  gap: 6px;
-  margin-top: 10px;
-  overflow-y: auto;
-}
-
-.teacher-result {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 10px;
-  background: var(--surface-soft);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-
-.teacher-result .instructor-avatar {
-  width: 30px;
-  height: 30px;
-}
-
-.teacher-result-info {
-  flex: 1;
-}
-
-.teacher-result-info strong,
-.teacher-result-info small {
-  display: block;
-}
-
-.teacher-result-info strong {
-  font-size: 12px;
-}
-
-.teacher-result-info small {
-  color: var(--muted);
-  font-size: 10px;
-}
-
 .result-hero {
   padding: 30px;
   color: #fff;

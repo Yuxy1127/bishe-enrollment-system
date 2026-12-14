@@ -1,6 +1,6 @@
 # 毕设双选 · 毕设报名管理系统
 
-一个面向本科毕业设计师生双选的 ASP.NET Core 管理系统。系统覆盖课题发布、学生报名、教师审核、唯一录取联动、指导教师办理退出、联合指导邀请、批次配置、RBAC0 授权、统计与审计日志。
+一个面向本科毕业设计师生双选的 ASP.NET Core 管理系统。系统覆盖课题发布、学生报名、教师审核、唯一录取联动、指导教师办理退出、批次配置、RBAC0 授权、统计与审计日志。
 
 ![管理端工作台](docs/screenshots/admin-dashboard.png)
 
@@ -28,6 +28,7 @@ scripts/
   01_schema.sql
   02_seed.sql
   03_verify.sql
+  04_remove_joint_guidance.sql
 docs/
   design.md              类图、状态机、权限矩阵、非功能需求、设计规范
   demo-script.md         8 分钟演示脚本
@@ -59,6 +60,8 @@ sqlcmd -S "(localdb)\MSSQLLocalDB" -E -i scripts/02_seed.sql
 ```
 
 `02_seed.sql` 结束时会输出用户、角色、权限点、课题和报名数量。
+
+如果是升级已有数据库，请先执行 `scripts/04_remove_joint_guidance.sql`。该脚本会删除旧的联合指导权限、联合指导教师和待处理邀请，仅保留 `Primary + Accepted` 的主指导教师关系。
 
 如果数据库为空且当前连接账号拥有建库/建表权限，应用启动时也会通过 EF Core 自动创建表并写入同样的演示数据。生产环境建议明确执行 SQL 脚本。
 
@@ -100,8 +103,8 @@ dotnet run --project src/BiShe.Web/BiShe.Web.csproj
 | 角色 | 账号 | 密码 | 说明 |
 |---|---|---|---|
 | 管理员 | `admin` | `Admin@123` | 用户、角色授权、批次、统计、日志 |
-| 教师 | `t1001` | `Teacher@123` | 陈立新，多个课题主指导/联合指导 |
-| 教师 | `t1002` | `Teacher@123` | 周敏，可演示联合指导 |
+| 教师 | `t1001` | `Teacher@123` | 陈立新，负责多个课题 |
+| 教师 | `t1002` | `Teacher@123` | 周敏，负责课题发布与审核 |
 | 教师 | `t1003` | `Teacher@123` | 吴海峰，可演示独立发布和审核 |
 | 学生 | `s2023001` | `Student@123` | 已录取 |
 | 学生 | `s2023002` | `Student@123` | 有多份待审核报名 |
@@ -118,8 +121,9 @@ dotnet run --project src/BiShe.Web/BiShe.Web.csproj
 5. **R9 权限边界**：换用未参与某课题的教师访问该课题审核数据，服务端拒绝。
 6. **审计**：管理员“操作日志”可查看执行人、对象、时间与详情。
 7. **专业限制**：学生专业与课题面向专业不一致时，页面不提供报名入口，直接提交和审核也会被服务端拒绝。
+8. **单一指导教师**：每个课题只保留一名指导教师，原联合指导入口、权限和数据均已移除。
 
-详细设计、类图、状态机、权限矩阵、非功能需求、设计规范和 R1–R9 实现位置见 [docs/design.md](docs/design.md)。
+详细设计、类图、状态机、权限矩阵、非功能需求、设计规范和业务流程实现位置见 [docs/design.md](docs/design.md)。
 
 编译、页面、移动端和端到端流程检查记录见 [docs/verification.md](docs/verification.md)。
 

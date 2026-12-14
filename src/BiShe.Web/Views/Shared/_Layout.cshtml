@@ -45,8 +45,7 @@
                      permissions.Contains(PermissionCodes.ApplicationsViewOwn) ||
                      permissions.Contains(PermissionCodes.ApplicationsReview) ||
                      permissions.Contains(PermissionCodes.StudentResultView) ||
-                     permissions.Contains(PermissionCodes.TeacherStudentsView) ||
-                     permissions.Contains(PermissionCodes.JointRespond))
+                     permissions.Contains(PermissionCodes.TeacherStudentsView))
                 {
                     <div class="nav-group">
                         <span class="nav-label">选题与指导</span>
@@ -83,13 +82,6 @@
                             <a class="nav-item @Active("Applications", "Final")" asp-controller="Applications" asp-action="Final">
                                 <svg class="icon"><use href="/icons.svg#badge-check"></use></svg>
                                 <span>我的毕设</span>
-                            </a>
-                        }
-                        @if (permissions.Contains(PermissionCodes.JointRespond))
-                        {
-                            <a class="nav-item @Active("Joint")" asp-controller="Joint" asp-action="Invitations">
-                                <svg class="icon"><use href="/icons.svg#user-check"></use></svg>
-                                <span>联合指导</span>
                             </a>
                         }
                     </div>

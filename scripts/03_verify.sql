@@ -8,7 +8,7 @@ WHERE [Status] = N'Approved'
 GROUP BY [StudentId]
 HAVING COUNT(*) > 1;
 
--- 验证 2：每个有效课题至少且仅有一名 Accepted 主指导。
+-- 验证 2：每个有效课题至少且仅有一名 Accepted 指导教师。
 SELECT t.[Id], t.[Title],
        SUM(CASE WHEN tt.[AssignmentRole] = N'Primary' AND tt.[InvitationStatus] = N'Accepted' THEN 1 ELSE 0 END) AS PrimaryCount
 FROM [Topics] t

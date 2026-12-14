@@ -62,7 +62,6 @@
                     <tr>
                         <th style="min-width:180px">学生</th>
                         <th style="min-width:230px">课题</th>
-                        <th>我的身份</th>
                         <th>状态</th>
                         <th>提交时间</th>
                         <th>审核信息</th>
@@ -83,7 +82,6 @@
                                 <a class="cell-main" asp-controller="Topics" asp-action="Details" asp-route-id="@item.TopicId">@item.TopicTitle</a>
                                 <span class="cell-sub">@item.Instructors</span>
                             </td>
-                            <td>@(item.MyAssignmentRole is null ? "—" : AppUi.RoleText(item.MyAssignmentRole.Value))</td>
                             <td><span class="status @AppUi.ApplicationStatusClass(item.Status)">@AppUi.ApplicationStatusText(item.Status)</span></td>
                             <td class="nowrap">@AppUi.DateTimeText(item.CreatedAt)</td>
                             <td>

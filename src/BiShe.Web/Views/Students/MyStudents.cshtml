@@ -7,7 +7,7 @@
 <div class="page-head">
     <div>
         <h2>指导的学生</h2>
-        <p>区分主指导与联合指导身份，仅展示您参与课题下已录取的学生。</p>
+        <p>仅展示您作为指导教师所负责课题下已录取的学生。</p>
     </div>
     <div class="page-actions">
         <span class="summary-chip"><strong>@Model.Count</strong> 名已录取学生</span>
@@ -15,21 +15,16 @@
     </div>
 </div>
 
-<div class="metric-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+<div class="metric-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
     <div class="metric-card">
         <div class="metric-card-top"><span class="metric-label">参与课题</span><span class="metric-icon"><svg class="icon"><use href="/icons.svg#book-open"></use></svg></span></div>
         <div class="metric-value">@managedTopics.Count</div>
-        <div class="metric-hint">主指导与联合指导合计</div>
+        <div class="metric-hint">您发布的课题数量</div>
     </div>
     <div class="metric-card">
-        <div class="metric-card-top"><span class="metric-label">主指导身份</span><span class="metric-icon green"><svg class="icon"><use href="/icons.svg#user-check"></use></svg></span></div>
-        <div class="metric-value">@Model.Count(x => x.AssignmentRole == TeacherAssignmentRole.Primary)</div>
-        <div class="metric-hint">由您担任主指导的录取学生</div>
-    </div>
-    <div class="metric-card">
-        <div class="metric-card-top"><span class="metric-label">联合指导身份</span><span class="metric-icon navy"><svg class="icon"><use href="/icons.svg#users"></use></svg></span></div>
-        <div class="metric-value">@Model.Count(x => x.AssignmentRole == TeacherAssignmentRole.Joint)</div>
-        <div class="metric-hint">协同管理的学生</div>
+        <div class="metric-card-top"><span class="metric-label">已录取学生</span><span class="metric-icon green"><svg class="icon"><use href="/icons.svg#user-check"></use></svg></span></div>
+        <div class="metric-value">@Model.Count</div>
+        <div class="metric-hint">由您负责的已录取学生</div>
     </div>
 </div>
 
@@ -50,7 +45,6 @@
                         <th>学生</th>
                         <th>专业</th>
                         <th>课题</th>
-                        <th>我的身份</th>
                         <th>状态</th>
                         <th>录取时间</th>
                     </tr>
@@ -62,7 +56,6 @@
                             <td><span class="cell-main">@item.StudentName</span><span class="cell-sub">@item.StudentAccount</span></td>
                             <td>@(item.Major ?? "—")</td>
                             <td>@item.TopicTitle</td>
-                            <td><span class="mini-role">@AppUi.RoleText(item.AssignmentRole)</span></td>
                             <td><span class="status @AppUi.ApplicationStatusClass(item.Status)">@AppUi.ApplicationStatusText(item.Status)</span></td>
                             <td class="nowrap">@AppUi.DateTimeText(item.ApprovedAt)</td>
                         </tr>

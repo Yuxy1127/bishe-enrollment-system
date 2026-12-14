@@ -62,9 +62,6 @@ public static class AppUi
         };
     }
 
-    public static string RoleText(TeacherAssignmentRole role) =>
-        role == TeacherAssignmentRole.Primary ? "主指导" : "联合指导";
-
     public static string Initial(string name) =>
         string.IsNullOrWhiteSpace(name) ? "用" : name.Trim()[..1];
 }

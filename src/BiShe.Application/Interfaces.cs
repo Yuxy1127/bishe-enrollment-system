@@ -17,7 +17,6 @@ public interface IAccountService
     Task<ServiceResult> UpdateRolePermissionsAsync(Guid roleId, IReadOnlyCollection<string> permissionCodes, CancellationToken ct = default);
     Task<IReadOnlySet<Guid>> GetUserRoleIdsAsync(Guid userId, CancellationToken ct = default);
     Task<ServiceResult> UpdateUserRolesAsync(Guid userId, IReadOnlyCollection<Guid> roleIds, CancellationToken ct = default);
-    Task<IReadOnlyList<TeacherLookupDto>> SearchTeachersAsync(string keyword, CancellationToken ct = default);
 }
 
 public interface IBatchService
@@ -37,11 +36,6 @@ public interface ITopicService
     Task<ServiceResult> UpdateAsync(Guid topicId, SaveTopicRequest request, Guid teacherId, CancellationToken ct = default);
     Task<ServiceResult> WithdrawAsync(Guid topicId, Guid teacherId, CancellationToken ct = default);
     Task<ServiceResult> CloseAsync(Guid topicId, Guid teacherId, CancellationToken ct = default);
-    Task<ServiceResult> InviteJointAsync(Guid topicId, Guid primaryTeacherId, Guid invitedTeacherId, CancellationToken ct = default);
-    Task<ServiceResult> RespondInvitationAsync(Guid assignmentId, Guid teacherId, bool accept, CancellationToken ct = default);
-    Task<ServiceResult> RemoveJointAsync(Guid assignmentId, Guid primaryTeacherId, CancellationToken ct = default);
-    Task<ServiceResult> TransferPrimaryAsync(Guid topicId, Guid primaryTeacherId, Guid newPrimaryTeacherId, CancellationToken ct = default);
-    Task<IReadOnlyList<InvitationDto>> GetPendingInvitationsAsync(Guid teacherId, CancellationToken ct = default);
     Task<IReadOnlyList<TopicSummaryDto>> GetManagedTopicsAsync(Guid teacherId, CancellationToken ct = default);
 }
 

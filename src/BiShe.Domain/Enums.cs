@@ -50,9 +50,6 @@ public static class PermissionCodes
     public const string BatchesManage = "Batches.Manage";
     public const string StatisticsView = "Statistics.View";
     public const string LogsView = "Logs.View";
-    public const string JointInvite = "Joint.Invite";
-    public const string JointRespond = "Joint.Respond";
-    public const string JointManage = "Joint.Manage";
     public const string ResultsPublish = "Results.Publish";
     public const string ExitRecordsView = "ExitRecords.View";
 
@@ -75,9 +72,6 @@ public static class PermissionCodes
         (BatchesManage, "维护批次", "系统"),
         (StatisticsView, "查看全局统计", "统计"),
         (LogsView, "查看操作日志", "系统"),
-        (JointInvite, "邀请联合指导", "联合指导"),
-        (JointRespond, "处理联合指导邀请", "联合指导"),
-        (JointManage, "维护联合指导教师", "联合指导"),
         (ResultsPublish, "发布最终结果", "统计"),
         (ExitRecordsView, "查看退出记录", "统计")
     ];

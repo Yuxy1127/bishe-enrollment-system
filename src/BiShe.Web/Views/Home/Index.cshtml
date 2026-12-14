@@ -150,27 +150,7 @@
             </section>
         }
 
-        @if (Model.PendingInvitations.Count > 0)
-        {
-            <section class="panel">
-                <div class="panel-header">
-                    <div><h3>联合指导邀请</h3><p>请及时确认是否参与</p></div>
-                    <span class="status status-blue">@Model.PendingInvitations.Count</span>
-                </div>
-                <div class="panel-body" style="display:grid;gap:10px">
-                    @foreach (var invitation in Model.PendingInvitations.Take(3))
-                    {
-                        <div>
-                            <strong style="font-size:12px">@invitation.TopicTitle</strong>
-                            <div class="muted" style="font-size:10px">@invitation.PrimaryTeacher 邀请 · @AppUi.ShortDate(invitation.InvitedAt)</div>
-                        </div>
-                    }
-                    <a class="btn btn-sm" asp-controller="Joint" asp-action="Invitations">查看邀请</a>
-                </div>
-            </section>
-        }
-
-        @if (Model.PendingReviews.Count == 0 && Model.RecentApplications.Count == 0 && Model.PendingInvitations.Count == 0)
+        @if (Model.PendingReviews.Count == 0 && Model.RecentApplications.Count == 0)
         {
             <section class="panel">
                 <div class="empty-state" style="min-height:220px">

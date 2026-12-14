@@ -54,12 +54,9 @@ public sealed record SaveBatchRequest(
     bool IsOpen);
 
 public sealed record InstructorDto(
-    Guid AssignmentId,
     Guid TeacherId,
     string Name,
-    string Account,
-    TeacherAssignmentRole AssignmentRole,
-    InvitationStatus InvitationStatus);
+    string Account);
 
 public sealed record TopicSummaryDto(
     Guid Id,
@@ -91,8 +88,6 @@ public sealed record TopicDetailsDto(
     DateTimeOffset UpdatedAt,
     DateTimeOffset? ClosedAt,
     bool CanManage,
-    bool CanInvite,
-    bool CanTransfer,
     IReadOnlyList<InstructorDto> Instructors,
     IReadOnlyList<ReviewApplicationDto> Applications);
 
@@ -126,7 +121,6 @@ public sealed record ReviewApplicationDto(
     DateTimeOffset? ReviewedAt,
     DateTimeOffset CreatedAt,
     string Instructors,
-    TeacherAssignmentRole? MyAssignmentRole,
     string? ExitReason,
     string? ExitOperatorName,
     DateTimeOffset? ExitedAt);
@@ -143,14 +137,6 @@ public sealed record MyApplicationDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset? ReviewedAt);
 
-public sealed record InvitationDto(
-    Guid Id,
-    Guid TopicId,
-    string TopicTitle,
-    string PrimaryTeacher,
-    string InvitedBy,
-    DateTimeOffset InvitedAt);
-
 public sealed record MyStudentDto(
     Guid ApplicationId,
     Guid StudentId,
@@ -158,7 +144,6 @@ public sealed record MyStudentDto(
     string StudentAccount,
     string? Major,
     string TopicTitle,
-    TeacherAssignmentRole AssignmentRole,
     ApplicationStatus Status,
     DateTimeOffset ApprovedAt);
 
@@ -168,8 +153,7 @@ public sealed record DashboardDto(
     IReadOnlyList<DashboardMetricDto> Metrics,
     IReadOnlyList<TopicSummaryDto> RecentTopics,
     IReadOnlyList<MyApplicationDto> RecentApplications,
-    IReadOnlyList<ReviewApplicationDto> PendingReviews,
-    IReadOnlyList<InvitationDto> PendingInvitations);
+    IReadOnlyList<ReviewApplicationDto> PendingReviews);
 
 public sealed record DashboardMetricDto(string Label, string Value, string Hint, string Icon, string Tone);
 
@@ -222,5 +206,3 @@ public sealed record StatisticsDto(
     decimal MatchRate,
     IReadOnlyList<StudentMatchDto> UnmatchedStudents,
     IReadOnlyList<TopicSummaryDto> TopicRows);
-
-public sealed record TeacherLookupDto(Guid Id, string Account, string Name);

@@ -45,16 +45,13 @@ INSERT INTO [Permissions] ([Id], [Code], [Name], [Group]) VALUES
 ('10000000-0000-0000-0000-000000000015', N'Batches.Manage', N'维护批次', N'系统'),
 ('10000000-0000-0000-0000-000000000016', N'Statistics.View', N'查看全局统计', N'统计'),
 ('10000000-0000-0000-0000-000000000017', N'Logs.View', N'查看操作日志', N'系统'),
-('10000000-0000-0000-0000-000000000018', N'Joint.Invite', N'邀请联合指导', N'联合指导'),
-('10000000-0000-0000-0000-000000000019', N'Joint.Respond', N'处理联合指导邀请', N'联合指导'),
-('10000000-0000-0000-0000-000000000020', N'Joint.Manage', N'维护联合指导教师', N'联合指导'),
 ('10000000-0000-0000-0000-000000000021', N'Results.Publish', N'发布最终结果', N'统计'),
 ('10000000-0000-0000-0000-000000000022', N'ExitRecords.View', N'查看退出记录', N'统计');
 
 -- 内置角色
 INSERT INTO [Roles] ([Id], [Code], [Name], [Description], [IsSystem]) VALUES
 (@AdminRoleId, N'ADMIN', N'管理员', N'负责系统配置、授权、批次与统计。', 1),
-(@TeacherRoleId, N'TEACHER', N'教师', N'发布课题、审核报名并参与联合指导。', 1),
+(@TeacherRoleId, N'TEACHER', N'教师', N'发布课题、审核报名并办理退出。', 1),
 (@StudentRoleId, N'STUDENT', N'学生', N'浏览课题、提交报名并查看最终归属。', 1);
 
 -- 角色授权（RBAC0：角色与权限通过数据配置）
@@ -69,8 +66,7 @@ INSERT INTO [RolePermissions] ([RoleId], [PermissionId])
 SELECT @TeacherRoleId, p.[Id] FROM [Permissions] p
 WHERE p.[Code] IN (
     N'Dashboard.View', N'Topics.View', N'Topics.Create', N'Topics.ManageOwn', N'Topics.Withdraw',
-    N'Applications.Review', N'Applications.Exit', N'TeacherStudents.View',
-    N'Joint.Invite', N'Joint.Respond', N'Joint.Manage'
+    N'Applications.Review', N'Applications.Exit', N'TeacherStudents.View'
 );
 
 INSERT INTO [RolePermissions] ([RoleId], [PermissionId])
@@ -150,17 +146,14 @@ INSERT INTO [Topics] ([Id], [BatchId], [Title], [Description], [Requirements], [
  N'熟悉 Git 与至少一种静态分析工具。',
  2, N'软件工程', N'Closed', DATEADD(day, -6, @Now), DATEADD(day, -1, @Now), DATEADD(day, -1, @Now));
 
--- 主指导与联合指导关系
+-- 课题与指导教师关系
 INSERT INTO [TopicTeachers] ([Id], [TopicId], [TeacherId], [AssignmentRole], [InvitationStatus], [InvitedAt], [RespondedAt]) VALUES
 ('60000000-0000-0000-0000-000000000001', @Topic1Id, @Teacher1Id, N'Primary', N'Accepted', DATEADD(day, -6, @Now), DATEADD(day, -6, @Now)),
-('60000000-0000-0000-0000-000000000002', @Topic1Id, @Teacher2Id, N'Joint', N'Accepted', DATEADD(day, -5, @Now), DATEADD(day, -5, @Now)),
 ('60000000-0000-0000-0000-000000000003', @Topic2Id, @Teacher2Id, N'Primary', N'Accepted', DATEADD(day, -6, @Now), DATEADD(day, -6, @Now)),
 ('60000000-0000-0000-0000-000000000004', @Topic3Id, @Teacher3Id, N'Primary', N'Accepted', DATEADD(day, -6, @Now), DATEADD(day, -6, @Now)),
 ('60000000-0000-0000-0000-000000000005', @Topic4Id, @Teacher1Id, N'Primary', N'Accepted', DATEADD(day, -6, @Now), DATEADD(day, -6, @Now)),
 ('60000000-0000-0000-0000-000000000006', @Topic5Id, @Teacher3Id, N'Primary', N'Accepted', DATEADD(day, -6, @Now), DATEADD(day, -6, @Now)),
-('60000000-0000-0000-0000-000000000007', @Topic5Id, @Teacher1Id, N'Joint', N'Accepted', DATEADD(day, -5, @Now), DATEADD(day, -5, @Now)),
-('60000000-0000-0000-0000-000000000008', @Topic6Id, @Teacher2Id, N'Primary', N'Accepted', DATEADD(day, -6, @Now), DATEADD(day, -6, @Now)),
-('60000000-0000-0000-0000-000000000009', @Topic4Id, @Teacher3Id, N'Joint', N'Pending', DATEADD(hour, -18, @Now), NULL);
+('60000000-0000-0000-0000-000000000008', @Topic6Id, @Teacher2Id, N'Primary', N'Accepted', DATEADD(day, -6, @Now), DATEADD(day, -6, @Now));
 
 -- 示例报名。筛选唯一索引限定每名学生最多一条 Approved 记录。
 INSERT INTO [Applications] (
@@ -192,9 +185,7 @@ INSERT INTO [AuditLogs] ([Id], [UserId], [Action], [EntityType], [EntityId], [De
 ('80000000-0000-0000-0000-000000000001', @Teacher1Id, N'审核通过', N'Application',
  N'70000000-0000-0000-0000-000000000001', N'陈立新审核通过林安然对“面向校园场景的多模态智能问答系统”的报名。', NULL, DATEADD(day, -2, @Now)),
 ('80000000-0000-0000-0000-000000000002', @Teacher2Id, N'审核不通过', N'Application',
- N'70000000-0000-0000-0000-000000000004', N'周敏审核许清和的报名，并填写了审核意见。', NULL, DATEADD(day, -1, @Now)),
-('80000000-0000-0000-0000-000000000003', @Teacher1Id, N'邀请联合指导', N'Topic',
- N'50000000-0000-0000-0000-000000000001', N'邀请周敏联合指导“面向校园场景的多模态智能问答系统”。', NULL, DATEADD(day, -5, @Now));
+ N'70000000-0000-0000-0000-000000000004', N'周敏审核许清和的报名，并填写了审核意见。', NULL, DATEADD(day, -1, @Now));
 
 COMMIT TRANSACTION;
 GO

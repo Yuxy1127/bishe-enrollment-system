@@ -21,7 +21,6 @@ public sealed class DashboardService(
         var recentTopics = new List<TopicSummaryDto>();
         var recentApplications = new List<MyApplicationDto>();
         var pendingReviews = new List<ReviewApplicationDto>();
-        var pendingInvitations = new List<InvitationDto>();
 
         if (permissions.Contains(PermissionCodes.ApplicationsViewOwn))
         {
@@ -60,11 +59,6 @@ public sealed class DashboardService(
                 "navy"));
         }
 
-        if (permissions.Contains(PermissionCodes.JointRespond))
-        {
-            pendingInvitations = (await topics.GetPendingInvitationsAsync(userId, ct)).Take(5).ToList();
-        }
-
         if (permissions.Contains(PermissionCodes.StatisticsView))
         {
             var topicCount = await db.Topics.CountAsync(x => x.Status != TopicStatus.Withdrawn, ct);
@@ -95,7 +89,6 @@ public sealed class DashboardService(
             metrics.Take(4).ToList(),
             recentTopics,
             recentApplications,
-            pendingReviews,
-            pendingInvitations);
+            pendingReviews);
     }
 }

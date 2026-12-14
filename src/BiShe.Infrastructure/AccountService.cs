@@ -330,19 +330,4 @@ public sealed class AccountService(AppDbContext db) : IAccountService
         return ServiceResult.Ok("用户角色已更新。");
     }
 
-    public async Task<IReadOnlyList<TeacherLookupDto>> SearchTeachersAsync(string keyword, CancellationToken ct = default)
-    {
-        var query = db.Users.AsNoTracking()
-            .Where(x => x.IsActive && x.UserRoles.Any(role =>
-                role.Role.RolePermissions.Any(rp => rp.Permission.Code == PermissionCodes.TopicsCreate)));
-        if (!string.IsNullOrWhiteSpace(keyword))
-        {
-            var value = keyword.Trim();
-            query = query.Where(x => x.Account.Contains(value) || x.Name.Contains(value));
-        }
-        return await query.OrderBy(x => x.Name)
-            .Take(20)
-            .Select(x => new TeacherLookupDto(x.Id, x.Account, x.Name))
-            .ToListAsync(ct);
-    }
 }

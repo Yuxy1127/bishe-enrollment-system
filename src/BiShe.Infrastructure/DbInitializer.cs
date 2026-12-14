@@ -24,7 +24,7 @@ public sealed class DbInitializer(AppDbContext db)
         await db.Permissions.AddRangeAsync(permissions, ct);
 
         var adminRole = new Role { Code = "ADMIN", Name = "管理员", Description = "负责系统配置、授权、批次与统计。", IsSystem = true };
-        var teacherRole = new Role { Code = "TEACHER", Name = "教师", Description = "发布课题、审核报名并参与联合指导。", IsSystem = true };
+        var teacherRole = new Role { Code = "TEACHER", Name = "教师", Description = "发布课题、审核报名并办理退出。", IsSystem = true };
         var studentRole = new Role { Code = "STUDENT", Name = "学生", Description = "浏览课题、提交报名并查看最终归属。", IsSystem = true };
         await db.Roles.AddRangeAsync([adminRole, teacherRole, studentRole], ct);
 
@@ -43,8 +43,7 @@ public sealed class DbInitializer(AppDbContext db)
         Grant(teacherRole,
             PermissionCodes.DashboardView, PermissionCodes.TopicsView, PermissionCodes.TopicsCreate,
             PermissionCodes.TopicsManageOwn, PermissionCodes.TopicsWithdraw, PermissionCodes.ApplicationsReview,
-            PermissionCodes.ApplicationsExit, PermissionCodes.TeacherStudentsView, PermissionCodes.JointInvite,
-            PermissionCodes.JointRespond, PermissionCodes.JointManage);
+            PermissionCodes.ApplicationsExit, PermissionCodes.TeacherStudentsView);
         Grant(studentRole,
             PermissionCodes.DashboardView, PermissionCodes.TopicsView, PermissionCodes.ApplicationsSubmit,
             PermissionCodes.ApplicationsWithdrawOwn, PermissionCodes.ApplicationsViewOwn, PermissionCodes.StudentResultView);
@@ -88,7 +87,7 @@ public sealed class DbInitializer(AppDbContext db)
         };
         await db.Batches.AddAsync(batch, ct);
 
-        Topic NewTopic(string title, string description, string requirements, int capacity, string major, AppUser primary, params AppUser[] joints)
+        Topic NewTopic(string title, string description, string requirements, int capacity, string major, AppUser primary)
         {
             var topic = new Topic
             {
@@ -111,18 +110,6 @@ public sealed class DbInitializer(AppDbContext db)
                 InvitedAt = now.AddDays(-6),
                 RespondedAt = now.AddDays(-6)
             });
-            foreach (var joint in joints)
-            {
-                db.TopicTeachers.Add(new TopicTeacher
-                {
-                    Topic = topic,
-                    Teacher = joint,
-                    AssignmentRole = TeacherAssignmentRole.Joint,
-                    InvitationStatus = InvitationStatus.Accepted,
-                    InvitedAt = now.AddDays(-5),
-                    RespondedAt = now.AddDays(-5)
-                });
-            }
             return topic;
         }
 
@@ -130,7 +117,7 @@ public sealed class DbInitializer(AppDbContext db)
             "面向校园场景的多模态智能问答系统",
             "围绕校园规章制度、课程信息与生活服务，构建可检索、可溯源的问答原型。",
             "熟悉 C# 或 Python，掌握基础前端技术；每周至少参加一次项目讨论。",
-            2, "计算机科学与技术", t1, t2);
+            2, "计算机科学与技术", t1);
         var topic2 = NewTopic(
             "毕业设计报名流程的数据一致性研究",
             "以师生双选为背景，研究并发报名、唯一录取与状态联动的实现方法。",
@@ -150,7 +137,7 @@ public sealed class DbInitializer(AppDbContext db)
             "可解释的课程推荐算法研究",
             "结合学生画像与课程先修关系，研究兼顾准确率和解释性的推荐方法。",
             "具备机器学习基础，能够独立完成实验与结果分析。",
-            2, "计算机科学与技术", t3, t1);
+            2, "计算机科学与技术", t3);
         var closedTopic = NewTopic(
             "软件工程实践中的代码审查辅助工具",
             "通过静态分析与审查记录，为课程项目提供可操作的代码质量建议。",
@@ -159,16 +146,6 @@ public sealed class DbInitializer(AppDbContext db)
         closedTopic.Status = TopicStatus.Closed;
         closedTopic.ClosedAt = now.AddDays(-1);
         await db.Topics.AddRangeAsync([topic1, topic2, topic3, topic4, topic5, closedTopic], ct);
-
-        var pendingInvite = new TopicTeacher
-        {
-            Topic = topic4,
-            Teacher = t3,
-            AssignmentRole = TeacherAssignmentRole.Joint,
-            InvitationStatus = InvitationStatus.Pending,
-            InvitedAt = now.AddHours(-18)
-        };
-        db.TopicTeachers.Add(pendingInvite);
 
         db.Applications.AddRange(
             new DomainApplication
@@ -215,11 +192,6 @@ public sealed class DbInitializer(AppDbContext db)
             {
                 User = t2, Action = "审核不通过", EntityType = "Application", EntityId = "seed-app-4",
                 Detail = "周敏审核许清和的报名，并填写了审核意见。", CreatedAt = now.AddDays(-1)
-            },
-            new AuditLog
-            {
-                User = t1, Action = "邀请联合指导", EntityType = "Topic", EntityId = topic1.Id.ToString(),
-                Detail = "邀请周敏联合指导“面向校园场景的多模态智能问答系统”。", CreatedAt = now.AddDays(-5)
             });
 
         await db.SaveChangesAsync(ct);

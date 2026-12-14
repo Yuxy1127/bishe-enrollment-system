@@ -131,7 +131,9 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
     {
         var applications = await db.Applications.AsNoTracking()
             .Where(x => x.StudentId == studentId)
-            .Include(x => x.Topic).ThenInclude(x => x.Teachers.Where(t => t.InvitationStatus == InvitationStatus.Accepted))
+            .Include(x => x.Topic).ThenInclude(x => x.Teachers.Where(t =>
+                t.AssignmentRole == TeacherAssignmentRole.Primary &&
+                t.InvitationStatus == InvitationStatus.Accepted))
             .ThenInclude(x => x.Teacher)
             .ToListAsync(ct);
 
@@ -140,7 +142,6 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
             x.TopicId,
             x.Topic.Title,
             string.Join("、", x.Topic.Teachers
-                .OrderBy(t => t.AssignmentRole)
                 .Select(t => t.Teacher.Name)),
             x.Status,
             x.Statement,
@@ -159,6 +160,7 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
         var query = db.Applications.AsNoTracking()
             .Where(x => x.Topic.Teachers.Any(t =>
                 t.TeacherId == teacherId &&
+                t.AssignmentRole == TeacherAssignmentRole.Primary &&
                 t.InvitationStatus == InvitationStatus.Accepted));
         if (!string.IsNullOrWhiteSpace(keyword))
         {
@@ -174,7 +176,9 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
         }
 
         var rows = await query
-            .Include(x => x.Topic).ThenInclude(x => x.Teachers.Where(t => t.InvitationStatus == InvitationStatus.Accepted))
+            .Include(x => x.Topic).ThenInclude(x => x.Teachers.Where(t =>
+                t.AssignmentRole == TeacherAssignmentRole.Primary &&
+                t.InvitationStatus == InvitationStatus.Accepted))
             .ThenInclude(x => x.Teacher)
             .Include(x => x.Student)
             .Include(x => x.Reviewer)
@@ -185,7 +189,6 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
             .ThenByDescending(x => x.CreatedAt)
             .Select(x =>
         {
-            var mine = x.Topic.Teachers.FirstOrDefault(t => t.TeacherId == teacherId);
             return new ReviewApplicationDto(
                 x.Id,
                 x.TopicId,
@@ -200,8 +203,7 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
                 x.Reviewer?.Name,
                 x.ReviewedAt,
                 x.CreatedAt,
-                string.Join("、", x.Topic.Teachers.OrderBy(t => t.AssignmentRole).Select(t => t.Teacher.Name)),
-                mine?.AssignmentRole,
+                string.Join("、", x.Topic.Teachers.Select(t => t.Teacher.Name)),
                 x.ExitReason,
                 x.ExitOperator?.Name,
                 x.ExitedAt);
@@ -233,6 +235,7 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
                 .SingleOrDefaultAsync(x =>
                     x.TopicId == application.TopicId &&
                     x.TeacherId == reviewerId &&
+                    x.AssignmentRole == TeacherAssignmentRole.Primary &&
                     x.InvitationStatus == InvitationStatus.Accepted, ct);
             if (assignment is null)
             {
@@ -336,7 +339,9 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
         var application = await db.Applications.AsNoTracking()
             .Where(x => x.StudentId == studentId &&
                 (x.Status == ApplicationStatus.Approved || x.Status == ApplicationStatus.Exited))
-            .Include(x => x.Topic).ThenInclude(x => x.Teachers.Where(t => t.InvitationStatus == InvitationStatus.Accepted))
+            .Include(x => x.Topic).ThenInclude(x => x.Teachers.Where(t =>
+                t.AssignmentRole == TeacherAssignmentRole.Primary &&
+                t.InvitationStatus == InvitationStatus.Accepted))
             .ThenInclude(x => x.Teacher)
             .OrderByDescending(x => x.Status == ApplicationStatus.Approved)
             .FirstOrDefaultAsync(ct);
@@ -349,7 +354,7 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
             application.Id,
             application.TopicId,
             application.Topic.Title,
-            string.Join("、", application.Topic.Teachers.OrderBy(t => t.AssignmentRole).Select(t => t.Teacher.Name)),
+            string.Join("、", application.Topic.Teachers.Select(t => t.Teacher.Name)),
             application.Status,
             application.Statement,
             application.ReviewComment,
@@ -365,26 +370,22 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
                 x.Status == ApplicationStatus.Approved &&
                 x.Topic.Teachers.Any(t =>
                     t.TeacherId == teacherId &&
+                    t.AssignmentRole == TeacherAssignmentRole.Primary &&
                     t.InvitationStatus == InvitationStatus.Accepted))
             .Include(x => x.Student)
             .Include(x => x.Topic).ThenInclude(x => x.Teachers)
             .ToListAsync(ct);
 
         return rows.OrderByDescending(x => x.ReviewedAt ?? x.CreatedAt).Select(x =>
-        {
-            var mine = x.Topic.Teachers.Single(t =>
-                t.TeacherId == teacherId && t.InvitationStatus == InvitationStatus.Accepted);
-            return new MyStudentDto(
+            new MyStudentDto(
                 x.Id,
                 x.StudentId,
                 x.Student.Name,
                 x.Student.Account,
                 x.Student.Major,
                 x.Topic.Title,
-                mine.AssignmentRole,
                 x.Status,
-                x.ReviewedAt ?? x.CreatedAt);
-        }).ToList();
+                x.ReviewedAt ?? x.CreatedAt)).ToList();
     }
 
     public async Task<ServiceResult> ExitAsync(Guid applicationId, Guid teacherId, string reason, CancellationToken ct = default)
@@ -409,6 +410,7 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
             .SingleOrDefaultAsync(x =>
                 x.TopicId == application.TopicId &&
                 x.TeacherId == teacherId &&
+                x.AssignmentRole == TeacherAssignmentRole.Primary &&
                 x.InvitationStatus == InvitationStatus.Accepted, ct);
         if (assignment is null)
         {
@@ -436,7 +438,9 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
     {
         var rows = await db.Applications.AsNoTracking()
             .Where(x => x.Status == ApplicationStatus.Exited)
-            .Include(x => x.Topic).ThenInclude(x => x.Teachers.Where(t => t.InvitationStatus == InvitationStatus.Accepted))
+            .Include(x => x.Topic).ThenInclude(x => x.Teachers.Where(t =>
+                t.AssignmentRole == TeacherAssignmentRole.Primary &&
+                t.InvitationStatus == InvitationStatus.Accepted))
             .ThenInclude(x => x.Teacher)
             .Include(x => x.Student)
             .Include(x => x.Reviewer)
@@ -456,8 +460,7 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
             x.Reviewer?.Name,
             x.ReviewedAt,
             x.CreatedAt,
-            string.Join("、", x.Topic.Teachers.OrderBy(t => t.AssignmentRole).Select(t => t.Teacher.Name)),
-            null,
+            string.Join("、", x.Topic.Teachers.Select(t => t.Teacher.Name)),
             x.ExitReason,
             x.ExitOperator?.Name,
             x.ExitedAt)).ToList();

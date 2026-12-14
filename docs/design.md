@@ -22,7 +22,7 @@ Web 只依赖应用接口；应用接口由基础设施实现。角色名称不�
 3. 权限处理器通过 `IAccountService` 查询 `UserRoles → RolePermissions → Permissions`，确认当前用户拥有 `Applications.Review`。
 4. 控制器调用 `IEnrollmentService.ReviewAsync`。
 5. `EnrollmentService` 开启 `Serializable` 事务；SQL Server 下使用 `UPDLOCK, ROWLOCK` 锁定报名和课题记录。
-6. 服务检查当前教师是该课题的已接受主指导或联合指导，再校验审核时间、报名状态、课题名额和学生的已有录取。
+6. 服务检查当前教师是该课题的已接受指导教师，再校验审核时间、报名状态、课题名额和学生的已有录取。
 7. 通过后写入 `Applications.Status = Approved`，并把该学生其余 `Pending` 报名更新为 `Invalidated`，原因写为“已被其他课题录取”。
 8. 同一事务写入 `AuditLogs`，提交后返回结果。
 9. 控制器写入提示信息并重定向，页面重新读取审核列表。
@@ -64,8 +64,8 @@ classDiagram
       +TopicStatus Status
     }
     class TopicTeacher {
-      +TeacherAssignmentRole AssignmentRole
-      +InvitationStatus InvitationStatus
+      +Guid TopicId
+      +Guid TeacherId
     }
     class Application {
       +ApplicationStatus Status
@@ -96,7 +96,7 @@ classDiagram
 
 - 用户与角色多对多，角色与权限多对多，符合 RBAC0。
 - 一个批次包含多个课题，一个课题属于一个批次。
-- 一个课题可有多名教师，`TopicTeacher` 唯一约束保证同一教师在同一课题只有一条关系。
+- 一个课题由一名指导教师负责；`TopicTeacher(TopicId, TeacherId)` 唯一约束保留课题与教师的关联关系。
 - 一个课题有多份报名；同一学生对同一课题最多一份报名。
 - 一名学生最多一条 `Approved` 报名，由 SQL Server 过滤唯一索引保证。
 
@@ -126,8 +126,8 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> Published: 教师发布
-    Published --> Closed: 主指导手动关闭
-    Published --> Withdrawn: 主指导撤回
+    Published --> Closed: 教师手动关闭
+    Published --> Withdrawn: 教师撤回
     Closed --> Withdrawn: 无人录取时可撤回
     Published --> [*]
     Closed --> [*]
@@ -135,18 +135,6 @@ stateDiagram-v2
 ```
 
 “已满额”是计算状态，由 `ApprovedCount >= Capacity` 得出；服务端在提交与审核时都会重新校验，不能依赖界面显示。
-
-### 3.3 联合指导邀请
-
-```mermaid
-stateDiagram-v2
-    [*] --> Pending: 主指导邀请
-    Pending --> Accepted: 被邀请教师接受
-    Pending --> Rejected: 被邀请教师拒绝
-    Accepted --> Left: 主指导移除
-    Rejected --> Pending: 主指导重新邀请
-    Left --> Pending: 主指导重新邀请
-```
 
 ## 4. 角色—权限矩阵
 
@@ -169,9 +157,6 @@ stateDiagram-v2
 | Batches.Manage | ✓ |  |  |
 | Statistics.View | ✓ |  |  |
 | Logs.View | ✓ |  |  |
-| Joint.Invite |  | ✓ |  |
-| Joint.Respond |  | ✓ |  |
-| Joint.Manage |  | ✓ |  |
 | Results.Publish | ✓ |  |  |
 | ExitRecords.View | ✓ |  |  |
 
@@ -219,14 +204,13 @@ stateDiagram-v2
 | R5 唯一归属 | `EnrollmentService.ReviewAsync`、`AppDbContext` | Serializable 事务联动失效其他待审核记录；过滤唯一索引限制每名学生一条 Approved |
 | R6 退出 | `EnrollmentService.ExitAsync` | 仅指导教师接口存在；学生端没有退出入口；要求退出理由并记录办理人 |
 | R7 名额上限 | `EnrollmentService.SubmitAsync`、`ReviewAsync`、`LockTopicAsync` | 提交和审核均统计 Approved；课题目录行锁串行化同一课题并发出价 |
-| R8 联合指导 | `TopicService.InviteJointAsync`、`RespondInvitationAsync`、`RemoveJointAsync`、`TransferPrimaryAsync` | 联合指导有审核/退出权限；增减与移交额外校验当前主指导；移交事务保持唯一主指导 |
 | R9 权限边界 | `TopicService.GetDetailsAsync`、`EnrollmentService.*` | 所有教师操作同时校验权限点和 `TopicTeacher` 课题范围；跨课题返回拒绝 |
 
 ## 8. 数据库完整性
 
 - `Users.Account` 唯一。
 - `Permissions.Code`、`Roles.Code`、`Batches.AcademicYear` 唯一。
-- `TopicTeachers(TopicId, TeacherId)` 唯一，避免重复邀请或重复指导关系。
+- `TopicTeachers(TopicId, TeacherId)` 唯一；当前业务只保留该课题唯一的一名 `Primary + Accepted` 指导教师关系。
 - `Applications(TopicId, StudentId)` 唯一，禁止同一学生对同一课题重复报名。
 - `UX_Applications_OneApprovedPerStudent` 是带 `Status = 'Approved'` 过滤条件的唯一索引，保证每名学生最多一条录取。
 - 主外键完整；课题删除会级联报名和指导关系；学生与审核人外键使用限制删除，避免历史丢失。

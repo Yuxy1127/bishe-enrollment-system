@@ -7,7 +7,6 @@
     var majorEligible = (bool?)ViewBag.MajorEligible == true;
     var canApply = (bool?)ViewBag.CanApply == true && Model.Status == TopicStatus.Published && !isFull;
 }
-
 <div class="page-head">
     <div>
         <h2>课题详情</h2>
@@ -135,37 +134,11 @@
                                 <strong>@instructor.Name</strong>
                                 <small>工号 @instructor.Account</small>
                             </div>
-                            <span class="mini-role">@AppUi.RoleText(instructor.AssignmentRole)</span>
-                            @if (Model.CanTransfer && instructor.AssignmentRole == TeacherAssignmentRole.Joint)
-                            {
-                                <form asp-action="RemoveJoint" method="post"
-                                      data-confirm="移除后该教师将失去本课题的管理权限，是否继续？"
-                                      data-confirm-title="确认移除联合指导教师？">
-                                    <input type="hidden" name="topicId" value="@Model.Id" />
-                                    <input type="hidden" name="assignmentId" value="@instructor.AssignmentId" />
-                                    <button type="submit" class="icon-btn" style="width:28px;height:28px" title="移除联合指导教师">
-                                        <svg class="icon" style="width:14px;height:14px"><use href="/icons.svg#x"></use></svg>
-                                    </button>
-                                </form>
-                            }
+                            <span class="mini-role">指导教师</span>
                         </div>
                     }
                 </div>
             </div>
-            @if (Model.CanInvite)
-            {
-                <button type="button" class="btn btn-secondary" style="width:100%;margin-top:12px" data-dialog-open="inviteDialog">
-                    <svg class="icon"><use href="/icons.svg#user-check"></use></svg>
-                    邀请联合指导
-                </button>
-            }
-            @if (Model.CanTransfer)
-            {
-                <button type="button" class="btn btn-secondary" style="width:100%;margin-top:8px" data-dialog-open="transferDialog">
-                    <svg class="icon"><use href="/icons.svg#rotate-ccw"></use></svg>
-                    移交主指导
-                </button>
-            }
         </section>
 
         <section class="panel panel-body">
@@ -215,7 +188,7 @@
 
         <div class="info-strip">
             <svg class="icon"><use href="/icons.svg#shield-check"></use></svg>
-            <span>报名与审核权限由服务端实时校验。联合指导教师在本课题范围内享有协同管理权。</span>
+            <span>报名与审核权限由服务端实时校验，仅本课题指导教师可管理报名数据。</span>
         </div>
     </aside>
 </div>
@@ -228,7 +201,7 @@
             <div class="modal-head">
                 <div>
                     <h2>报名 @Model.Title</h2>
-                    <p>个人陈述将提交给本题全部指导教师查看</p>
+                    <p>个人陈述将提交给本题指导教师查看</p>
                 </div>
                 <button type="button" class="dialog-close" data-dialog-close><svg class="icon"><use href="/icons.svg#x"></use></svg></button>
             </div>
@@ -249,52 +222,5 @@
                 <button type="submit" class="btn btn-primary">确认提交</button>
             </div>
         </form>
-    </dialog>
-}
-
-@if (Model.CanInvite)
-{
-    <dialog class="modal" id="inviteDialog">
-        <div class="modal-head">
-            <div><h2>邀请联合指导教师</h2><p>按姓名或工号检索，邀请需由对方接受后生效</p></div>
-            <button type="button" class="dialog-close" data-dialog-close><svg class="icon"><use href="/icons.svg#x"></use></svg></button>
-        </div>
-        <div class="modal-body">
-            <div class="field">
-                <label for="teacherSearch">教师姓名或工号</label>
-                <input id="teacherSearch" placeholder="输入姓名或工号开始检索" autocomplete="off" />
-            </div>
-            <div id="teacherResults" class="teacher-search-results" data-topic-id="@Model.Id"></div>
-            <div id="antiForgeryHolder" hidden>@Html.AntiForgeryToken()</div>
-        </div>
-    </dialog>
-}
-
-@if (Model.CanTransfer)
-{
-    <dialog class="modal" id="transferDialog">
-        <div class="modal-head">
-            <div><h2>移交主指导</h2><p>移交后您将成为联合指导教师，操作立即生效</p></div>
-            <button type="button" class="dialog-close" data-dialog-close><svg class="icon"><use href="/icons.svg#x"></use></svg></button>
-        </div>
-        <div class="modal-body">
-            @foreach (var instructor in Model.Instructors.Where(x => x.AssignmentRole == TeacherAssignmentRole.Joint))
-            {
-                <form asp-action="TransferPrimary" method="post" class="teacher-result" style="margin-bottom:8px"
-                      data-confirm="移交后您将失去主指导身份，是否继续？" data-confirm-title="确认移交主指导？">
-                    <input type="hidden" name="id" value="@Model.Id" />
-                    <input type="hidden" name="teacherId" value="@instructor.TeacherId" />
-                    <span class="instructor-avatar">@AppUi.Initial(instructor.Name)</span>
-                    <span class="teacher-result-info">
-                        <strong>@instructor.Name</strong>
-                        <small>工号 @instructor.Account</small>
-                    </span>
-                    <button type="submit" class="btn btn-sm">设为主指导</button>
-                </form>
-            }
-        </div>
-        <div class="modal-actions">
-            <button type="button" class="btn btn-secondary" data-dialog-close>关闭</button>
-        </div>
     </dialog>
 }

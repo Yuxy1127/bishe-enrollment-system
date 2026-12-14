@@ -159,44 +159,6 @@ public sealed class TopicsController(
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    [RequirePermission(PermissionCodes.JointInvite)]
-    [HttpGet]
-    public async Task<IActionResult> TeacherLookup(string keyword, CancellationToken ct)
-    {
-        var items = await accounts.SearchTeachersAsync(keyword, ct);
-        return Json(items.Where(x => x.Id != CurrentUserId));
-    }
-
-    [RequirePermission(PermissionCodes.JointInvite)]
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Invite(Guid id, Guid teacherId, CancellationToken ct)
-    {
-        var result = await topics.InviteJointAsync(id, CurrentUserId, teacherId, ct);
-        Flash(result);
-        return RedirectToAction(nameof(Details), new { id });
-    }
-
-    [RequirePermission(PermissionCodes.JointManage)]
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> RemoveJoint(Guid topicId, Guid assignmentId, CancellationToken ct)
-    {
-        var result = await topics.RemoveJointAsync(assignmentId, CurrentUserId, ct);
-        Flash(result);
-        return RedirectToAction(nameof(Details), new { id = topicId });
-    }
-
-    [RequirePermission(PermissionCodes.JointManage)]
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> TransferPrimary(Guid id, Guid teacherId, CancellationToken ct)
-    {
-        var result = await topics.TransferPrimaryAsync(id, CurrentUserId, teacherId, ct);
-        Flash(result);
-        return RedirectToAction(nameof(Details), new { id });
-    }
-
     private static bool IsMajorEligible(string? studentMajor, string topicMajor)
     {
         if (string.IsNullOrWhiteSpace(studentMajor))

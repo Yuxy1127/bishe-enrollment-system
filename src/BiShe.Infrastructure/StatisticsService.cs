@@ -31,7 +31,9 @@ public sealed class StatisticsService(AppDbContext db) : IStatisticsService
 
         var topicEntities = await db.Topics.AsNoTracking()
             .Where(x => x.Status != TopicStatus.Withdrawn)
-            .Include(x => x.Teachers.Where(t => t.InvitationStatus == InvitationStatus.Accepted))
+            .Include(x => x.Teachers.Where(t =>
+                t.AssignmentRole == TeacherAssignmentRole.Primary &&
+                t.InvitationStatus == InvitationStatus.Accepted))
             .ThenInclude(x => x.Teacher)
             .Include(x => x.Applications)
             .ToListAsync(ct);
@@ -46,7 +48,7 @@ public sealed class StatisticsService(AppDbContext db) : IStatisticsService
             x.Applications.Count(a => a.Status == ApplicationStatus.Approved),
             x.Status,
             x.Teachers.FirstOrDefault(t => t.AssignmentRole == TeacherAssignmentRole.Primary)?.Teacher.Name ?? "—",
-            string.Join("、", x.Teachers.OrderBy(t => t.AssignmentRole).Select(t => t.Teacher.Name)),
+            x.Teachers.FirstOrDefault(t => t.AssignmentRole == TeacherAssignmentRole.Primary)?.Teacher.Name ?? "—",
             x.UpdatedAt,
             false)).ToList();
 
