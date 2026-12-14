@@ -1,3 +1,10 @@
+/*- ApplicationStatus：待审核、已录取、未通过、已撤回、已失效、已退出。
+- TopicStatus：报名中、已关闭、已撤回。
+- TeacherAssignmentRole：指导教师关系角色，目前只使用 Primary。
+- InvitationStatus：旧邀请状态兼容字段，目前只使用 Accepted。
+- PermissionCodes：统一维护权限码，例如 Topics.Create、Applications.Review
+*/
+
 namespace BiShe.Domain;
 
 public enum ApplicationStatus
