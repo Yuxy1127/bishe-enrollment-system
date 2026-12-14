@@ -1,3 +1,5 @@
+//定义AppUser,Role,Permission,UserRole,RolePermission核心类
+
 namespace BiShe.Domain;
 
 public sealed class AppUser
