@@ -8,9 +8,31 @@ namespace BiShe.Web.Controllers;
 public sealed class ApplicationsController(IEnrollmentService enrollments) : AppController
 {
     [RequirePermission(PermissionCodes.ApplicationsViewOwn)]
-    public async Task<IActionResult> My(CancellationToken ct)
+    public async Task<IActionResult> My(
+        string? keyword,
+        string? status,
+        int page = 1,
+        CancellationToken ct = default)
     {
-        return View(await enrollments.GetMyApplicationsAsync(CurrentUserId, ct));
+        var applications = await enrollments.GetMyApplicationsAsync(CurrentUserId, ct);
+        ViewBag.ActiveCount = applications.Count(x =>
+            x.Status is ApplicationStatus.Pending or ApplicationStatus.Approved);
+        ViewBag.Keyword = keyword;
+        ViewBag.Status = status;
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var value = keyword.Trim();
+            applications = applications.Where(x =>
+                x.TopicTitle.Contains(value, StringComparison.OrdinalIgnoreCase) ||
+                x.Instructors.Contains(value, StringComparison.OrdinalIgnoreCase) ||
+                x.Statement.Contains(value, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        if (!string.IsNullOrWhiteSpace(status) &&
+            Enum.TryParse<ApplicationStatus>(status, true, out var parsed))
+        {
+            applications = applications.Where(x => x.Status == parsed).ToList();
+        }
+        return View(PageOf(applications, page, 8));
     }
 
     [RequirePermission(PermissionCodes.ApplicationsSubmit)]
@@ -34,11 +56,16 @@ public sealed class ApplicationsController(IEnrollmentService enrollments) : App
     }
 
     [RequirePermission(PermissionCodes.ApplicationsReview)]
-    public async Task<IActionResult> ReviewQueue(string? status, string? keyword, CancellationToken ct)
+    public async Task<IActionResult> ReviewQueue(
+        string? status,
+        string? keyword,
+        int page = 1,
+        CancellationToken ct = default)
     {
         ViewBag.Status = status;
         ViewBag.Keyword = keyword;
-        return View(await enrollments.GetReviewQueueAsync(CurrentUserId, status, keyword, ct));
+        var applications = await enrollments.GetReviewQueueAsync(CurrentUserId, status, keyword, ct);
+        return View(PageOf(applications, page, 8));
     }
 
     [RequirePermission(PermissionCodes.ApplicationsReview)]
@@ -76,8 +103,23 @@ public sealed class ApplicationsController(IEnrollmentService enrollments) : App
     }
 
     [RequirePermission(PermissionCodes.ExitRecordsView)]
-    public async Task<IActionResult> ExitRecords(CancellationToken ct)
+    public async Task<IActionResult> ExitRecords(
+        string? keyword,
+        int page = 1,
+        CancellationToken ct = default)
     {
-        return View(await enrollments.GetExitRecordsAsync(ct));
+        var records = await enrollments.GetExitRecordsAsync(ct);
+        ViewBag.Keyword = keyword;
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var value = keyword.Trim();
+            records = records.Where(x =>
+                x.StudentName.Contains(value, StringComparison.OrdinalIgnoreCase) ||
+                x.StudentAccount.Contains(value, StringComparison.OrdinalIgnoreCase) ||
+                x.TopicTitle.Contains(value, StringComparison.OrdinalIgnoreCase) ||
+                (x.ExitOperatorName?.Contains(value, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (x.ExitReason?.Contains(value, StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
+        }
+        return View(PageOf(records, page, 8));
     }
 }

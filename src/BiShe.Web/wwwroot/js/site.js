@@ -47,9 +47,153 @@
   let pendingForm = null;
   let pendingSubmitter = null;
 
+  const validationFields = (form) =>
+    Array.from(form.elements).filter(
+      (field) =>
+        ["INPUT", "TEXTAREA", "SELECT"].includes(field.tagName) &&
+        field.type !== "hidden" &&
+        !field.disabled
+    );
+
+  const validationMessage = (field) => {
+    const value = field.type === "checkbox"
+      ? (field.checked ? "true" : "")
+      : field.value.trim();
+
+    if (field.dataset.valRequired && !value) {
+      return field.dataset.valRequired;
+    }
+    if (
+      field.dataset.valMinlength &&
+      value.length < Number(field.dataset.valMinlengthMin || 0)
+    ) {
+      return field.dataset.valMinlength;
+    }
+    if (field.dataset.valLength) {
+      const min = Number(field.dataset.valLengthMin || 0);
+      const max = Number(field.dataset.valLengthMax || Number.MAX_SAFE_INTEGER);
+      if (value.length < min || value.length > max) {
+        return field.dataset.valLength;
+      }
+    }
+    if (field.dataset.valRange) {
+      const number = Number(value);
+      const min = Number(field.dataset.valRangeMin || Number.MIN_SAFE_INTEGER);
+      const max = Number(field.dataset.valRangeMax || Number.MAX_SAFE_INTEGER);
+      if (value && (number < min || number > max)) {
+        return field.dataset.valRange;
+      }
+    }
+    if (
+      field.dataset.valEmail &&
+      value &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+    ) {
+      return field.dataset.valEmail;
+    }
+    if (field.dataset.valEqualto && value) {
+      const otherName = (field.dataset.valEqualtoOther || "").replace(/^\*\./, "");
+      const other = otherName ? field.form?.elements.namedItem(otherName) : null;
+      if (other && other.value !== field.value) {
+        return field.dataset.valEqualto;
+      }
+    }
+
+    if (field.validity.valueMissing) {
+      return "此项为必填项。";
+    }
+    if (field.validity.tooShort) {
+      return `至少输入 ${field.minLength} 个字符。`;
+    }
+    if (field.validity.tooLong) {
+      return `最多输入 ${field.maxLength} 个字符。`;
+    }
+    if (field.validity.rangeUnderflow) {
+      return `数值不能小于 ${field.min}。`;
+    }
+    if (field.validity.rangeOverflow) {
+      return `数值不能大于 ${field.max}。`;
+    }
+    if (field.validity.typeMismatch) {
+      return "请输入有效的内容格式。";
+    }
+    return "";
+  };
+
+  const errorElement = (field, create = false) => {
+    const container = field.closest(".field, .check-row");
+    let error =
+      container?.querySelector(".field-error, .client-field-error") ||
+      Array.from(field.form?.querySelectorAll("[data-valmsg-for]") || []).find(
+        (element) => element.dataset.valmsgFor === field.name
+      );
+    if (!error && create) {
+      error = document.createElement("span");
+      error.className = "field-error client-field-error";
+      field.insertAdjacentElement("afterend", error);
+    }
+    return error || null;
+  };
+
+  const validateField = (field) => {
+    const message = validationMessage(field);
+    field.classList.toggle("input-validation-error", Boolean(message));
+    field.setAttribute("aria-invalid", message ? "true" : "false");
+    const error = errorElement(field, Boolean(message));
+    if (error) {
+      error.textContent = message;
+      error.classList.toggle("field-validation-error", Boolean(message));
+      error.classList.toggle("field-validation-valid", !message);
+    }
+    return !message;
+  };
+
+  const validateForm = (form) => {
+    let valid = true;
+    let firstInvalid = null;
+    validationFields(form).forEach((field) => {
+      field.dataset.validationTouched = "1";
+      if (!validateField(field)) {
+        valid = false;
+        firstInvalid ||= field;
+      }
+    });
+    firstInvalid?.focus();
+    return valid;
+  };
+
+  document.querySelectorAll("form").forEach((form) => {
+    validationFields(form).forEach((field) => {
+      const hasRules =
+        field.dataset.val === "true" ||
+        field.required ||
+        field.minLength > 0 ||
+        field.maxLength > 0;
+      if (!hasRules) return;
+      field.addEventListener("blur", () => {
+        field.dataset.validationTouched = "1";
+        validateField(field);
+      });
+      const validateAfterTouch = () => {
+        if (field.dataset.validationTouched === "1") {
+          validateField(field);
+        }
+      };
+      field.addEventListener("input", validateAfterTouch);
+      field.addEventListener("change", validateAfterTouch);
+    });
+  });
+
   document.addEventListener("submit", (event) => {
     const form = event.target;
-    if (!(form instanceof HTMLFormElement) || !form.dataset.confirm || form.dataset.confirmed === "1") {
+    if (!(form instanceof HTMLFormElement)) {
+      return;
+    }
+    if (!validateForm(form)) {
+      event.preventDefault();
+      return;
+    }
+    if (!form.dataset.confirm || form.dataset.confirmed === "1") {
       return;
     }
     event.preventDefault();
@@ -94,10 +238,4 @@
     update();
   });
 
-  document.querySelectorAll("input, textarea, select").forEach((field) => {
-    field.addEventListener("blur", () => {
-      if (field.matches(":invalid")) field.classList.add("input-validation-error");
-      else field.classList.remove("input-validation-error");
-    });
-  });
 })();

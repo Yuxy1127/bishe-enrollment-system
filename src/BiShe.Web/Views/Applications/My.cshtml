@@ -1,7 +1,7 @@
-@model IReadOnlyList<MyApplicationDto>
+@model PagedResult<MyApplicationDto>
 @{
     ViewData["Title"] = "我的报名";
-    var activeCount = Model.Count(x => x.Status is ApplicationStatus.Pending or ApplicationStatus.Approved);
+    var activeCount = ViewBag.ActiveCount is int count ? count : 0;
 }
 
 <div class="page-head">
@@ -18,17 +18,42 @@
     </div>
 </div>
 
+<form method="get" class="filter-panel">
+    <div class="filter-row">
+        <div class="field field-wide">
+            <label for="keyword">搜索报名</label>
+            <input id="keyword" name="keyword" value="@ViewBag.Keyword" placeholder="课题、指导教师或个人陈述" />
+        </div>
+        <div class="field">
+            <label for="status">报名状态</label>
+            <select id="status" name="status">
+                <option value="">全部状态</option>
+                <option value="Pending" selected="@(ViewBag.Status == "Pending" ? "selected" : null)">待审核</option>
+                <option value="Approved" selected="@(ViewBag.Status == "Approved" ? "selected" : null)">已录取</option>
+                <option value="Rejected" selected="@(ViewBag.Status == "Rejected" ? "selected" : null)">未通过</option>
+                <option value="Withdrawn" selected="@(ViewBag.Status == "Withdrawn" ? "selected" : null)">已撤回</option>
+                <option value="Invalidated" selected="@(ViewBag.Status == "Invalidated" ? "selected" : null)">已失效</option>
+                <option value="Exited" selected="@(ViewBag.Status == "Exited" ? "selected" : null)">已退出</option>
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button class="btn btn-primary" type="submit"><svg class="icon"><use href="/icons.svg#search"></use></svg>筛选</button>
+            <a class="btn btn-secondary" asp-action="My">重置</a>
+        </div>
+    </div>
+</form>
+
 <div class="panel">
     <div class="panel-header">
-        <div><h3>报名记录</h3><p>仅“待审核”状态的报名可由学生主动撤回</p></div>
+        <div><h3>报名记录</h3><p>共 @Model.TotalCount 条，仅“待审核”状态的报名可由学生主动撤回</p></div>
     </div>
-    @if (Model.Count == 0)
+    @if (Model.Items.Count == 0)
     {
         <partial name="_EmptyState" model="@("还没有报名记录")" />
     }
     else
     {
-        @foreach (var item in Model)
+        @foreach (var item in Model.Items)
         {
             <article class="application-card">
                 <div class="application-head">
@@ -69,5 +94,32 @@
                 </div>
             </article>
         }
+        <div class="pagination">
+            <span class="pagination-info">第 @Model.Page / @Model.TotalPages 页，共 @Model.TotalCount 条</span>
+            <div class="pager">
+                <a class="page-btn @(!Model.HasPrevious ? "is-disabled" : "")"
+                   asp-action="My"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-status="@ViewBag.Status"
+                   asp-route-page="@(Model.Page - 1)">
+                    <svg class="icon"><use href="/icons.svg#chevron-left"></use></svg>
+                </a>
+                @for (var pageNumber = Math.Max(1, Model.Page - 2); pageNumber <= Math.Min(Model.TotalPages, Model.Page + 2); pageNumber++)
+                {
+                    <a class="page-btn @(pageNumber == Model.Page ? "is-current" : "")"
+                       asp-action="My"
+                       asp-route-keyword="@ViewBag.Keyword"
+                       asp-route-status="@ViewBag.Status"
+                       asp-route-page="@pageNumber">@pageNumber</a>
+                }
+                <a class="page-btn @(!Model.HasNext ? "is-disabled" : "")"
+                   asp-action="My"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-status="@ViewBag.Status"
+                   asp-route-page="@(Model.Page + 1)">
+                    <svg class="icon"><use href="/icons.svg#chevron-right"></use></svg>
+                </a>
+            </div>
+        </div>
     }
 </div>

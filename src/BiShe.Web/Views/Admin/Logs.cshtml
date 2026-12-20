@@ -1,4 +1,4 @@
-@model IReadOnlyList<AuditLogDto>
+@model PagedResult<AuditLogDto>
 @{
     ViewData["Title"] = "操作日志";
 }
@@ -8,7 +8,7 @@
         <h2>操作日志</h2>
         <p>查看关键操作的执行人、对象、时间与来源地址。日志仅允许管理员查询。</p>
     </div>
-    <span class="summary-chip"><strong>@Model.Count</strong> 条最近记录</span>
+    <span class="summary-chip"><strong>@Model.TotalCount</strong> 条记录</span>
 </div>
 
 <form method="get" class="filter-panel">
@@ -25,8 +25,8 @@
 </form>
 
 <div class="table-panel">
-    <div class="table-toolbar"><div><h3>审计记录</h3><p>按时间倒序，最多显示最近 200 条</p></div></div>
-    @if (Model.Count == 0)
+    <div class="table-toolbar"><div><h3>审计记录</h3><p>按时间倒序</p></div></div>
+    @if (Model.Items.Count == 0)
     {
         <partial name="_EmptyState" model="@("暂无操作日志")" />
     }
@@ -38,7 +38,7 @@
                     <tr><th>时间</th><th>执行人</th><th>操作</th><th>对象</th><th>详情</th><th>来源 IP</th></tr>
                 </thead>
                 <tbody>
-                    @foreach (var item in Model)
+                    @foreach (var item in Model.Items)
                     {
                         <tr>
                             <td class="nowrap">@AppUi.DateTimeText(item.CreatedAt)</td>
@@ -51,6 +51,30 @@
                     }
                 </tbody>
             </table>
+        </div>
+        <div class="pagination">
+            <span class="pagination-info">第 @Model.Page / @Model.TotalPages 页，共 @Model.TotalCount 条</span>
+            <div class="pager">
+                <a class="page-btn @(!Model.HasPrevious ? "is-disabled" : "")"
+                   asp-action="Logs"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-page="@(Model.Page - 1)">
+                    <svg class="icon"><use href="/icons.svg#chevron-left"></use></svg>
+                </a>
+                @for (var pageNumber = Math.Max(1, Model.Page - 2); pageNumber <= Math.Min(Model.TotalPages, Model.Page + 2); pageNumber++)
+                {
+                    <a class="page-btn @(pageNumber == Model.Page ? "is-current" : "")"
+                       asp-action="Logs"
+                       asp-route-keyword="@ViewBag.Keyword"
+                       asp-route-page="@pageNumber">@pageNumber</a>
+                }
+                <a class="page-btn @(!Model.HasNext ? "is-disabled" : "")"
+                   asp-action="Logs"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-page="@(Model.Page + 1)">
+                    <svg class="icon"><use href="/icons.svg#chevron-right"></use></svg>
+                </a>
+            </div>
         </div>
     }
 </div>

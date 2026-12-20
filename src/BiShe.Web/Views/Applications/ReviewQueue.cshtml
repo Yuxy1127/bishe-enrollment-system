@@ -1,8 +1,8 @@
-@model IReadOnlyList<ReviewApplicationDto>
+@model PagedResult<ReviewApplicationDto>
 @{
     ViewData["Title"] = "报名审核";
-    var pendingCount = Model.Count(x => x.Status == ApplicationStatus.Pending);
-    var approvedCount = Model.Count(x => x.Status == ApplicationStatus.Approved);
+    var pendingCount = Model.Items.Count(x => x.Status == ApplicationStatus.Pending);
+    var approvedCount = Model.Items.Count(x => x.Status == ApplicationStatus.Approved);
 }
 
 <div class="page-head">
@@ -43,14 +43,14 @@
 
 <div class="table-panel">
     <div class="table-toolbar">
-        <div><h3>报名清单</h3><p>共 @Model.Count 条记录</p></div>
+        <div><h3>报名清单</h3><p>共 @Model.TotalCount 条记录</p></div>
         <div class="segmented">
             <a class="@(ViewBag.Status is null ? "is-active" : "")" asp-action="ReviewQueue">全部</a>
             <a class="@(ViewBag.Status == "Pending" ? "is-active" : "")" asp-action="ReviewQueue" asp-route-status="Pending">待审核</a>
             <a class="@(ViewBag.Status == "Approved" ? "is-active" : "")" asp-action="ReviewQueue" asp-route-status="Approved">已录取</a>
         </div>
     </div>
-    @if (Model.Count == 0)
+    @if (Model.Items.Count == 0)
     {
         <partial name="_EmptyState" model="@("当前没有符合条件的报名")" />
     }
@@ -69,7 +69,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var item in Model)
+                    @foreach (var item in Model.Items)
                     {
                         var dialogId = $"review-{item.Id:N}";
                         var exitId = $"exit-{item.Id:N}";
@@ -172,6 +172,33 @@
                     }
                 </tbody>
             </table>
+        </div>
+        <div class="pagination">
+            <span class="pagination-info">第 @Model.Page / @Model.TotalPages 页，共 @Model.TotalCount 条</span>
+            <div class="pager">
+                <a class="page-btn @(!Model.HasPrevious ? "is-disabled" : "")"
+                   asp-action="ReviewQueue"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-status="@ViewBag.Status"
+                   asp-route-page="@(Model.Page - 1)">
+                    <svg class="icon"><use href="/icons.svg#chevron-left"></use></svg>
+                </a>
+                @for (var pageNumber = Math.Max(1, Model.Page - 2); pageNumber <= Math.Min(Model.TotalPages, Model.Page + 2); pageNumber++)
+                {
+                    <a class="page-btn @(pageNumber == Model.Page ? "is-current" : "")"
+                       asp-action="ReviewQueue"
+                       asp-route-keyword="@ViewBag.Keyword"
+                       asp-route-status="@ViewBag.Status"
+                       asp-route-page="@pageNumber">@pageNumber</a>
+                }
+                <a class="page-btn @(!Model.HasNext ? "is-disabled" : "")"
+                   asp-action="ReviewQueue"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-status="@ViewBag.Status"
+                   asp-route-page="@(Model.Page + 1)">
+                    <svg class="icon"><use href="/icons.svg#chevron-right"></use></svg>
+                </a>
+            </div>
         </div>
     }
 </div>

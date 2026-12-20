@@ -13,11 +13,15 @@ public sealed class AdminController(
     IAuditService audit) : AppController
 {
     [RequirePermission(PermissionCodes.UsersManage)]
-    public async Task<IActionResult> Users(string? keyword, CancellationToken ct)
+    public async Task<IActionResult> Users(
+        string? keyword,
+        int page = 1,
+        CancellationToken ct = default)
     {
         ViewBag.Keyword = keyword;
         ViewBag.Roles = await accounts.GetRolesAsync(ct);
-        return View(await accounts.GetUsersAsync(keyword, ct));
+        var users = await accounts.GetUsersAsync(keyword, ct);
+        return View(PageOf(users, page, 8));
     }
 
     [RequirePermission(PermissionCodes.UsersManage)]
@@ -240,10 +244,14 @@ public sealed class AdminController(
     }
 
     [RequirePermission(PermissionCodes.LogsView)]
-    public async Task<IActionResult> Logs(string? keyword, CancellationToken ct)
+    public async Task<IActionResult> Logs(
+        string? keyword,
+        int page = 1,
+        CancellationToken ct = default)
     {
         ViewBag.Keyword = keyword;
-        return View(await audit.GetRecentAsync(keyword, ct));
+        var logs = await audit.GetRecentAsync(keyword, ct);
+        return View(PageOf(logs, page, 10));
     }
 
     [RequirePermission(PermissionCodes.StatisticsView)]

@@ -1,4 +1,4 @@
-@model IReadOnlyList<ReviewApplicationDto>
+@model PagedResult<ReviewApplicationDto>
 @{
     ViewData["Title"] = "退出记录";
 }
@@ -10,11 +10,24 @@
     </div>
 </div>
 
+<form method="get" class="filter-panel">
+    <div class="filter-row">
+        <div class="field field-wide">
+            <label for="keyword">搜索退出记录</label>
+            <input id="keyword" name="keyword" value="@ViewBag.Keyword" placeholder="学生、账号、课题、办理人或退出原因" />
+        </div>
+        <div class="filter-actions">
+            <button class="btn btn-primary" type="submit"><svg class="icon"><use href="/icons.svg#search"></use></svg>搜索</button>
+            <a class="btn btn-secondary" asp-action="ExitRecords">重置</a>
+        </div>
+    </div>
+</form>
+
 <div class="table-panel">
     <div class="table-toolbar">
-        <div><h3>已退出报名</h3><p>共 @Model.Count 条记录</p></div>
+        <div><h3>已退出报名</h3><p>共 @Model.TotalCount 条记录</p></div>
     </div>
-    @if (Model.Count == 0)
+    @if (Model.Items.Count == 0)
     {
         <partial name="_EmptyState" model="@("暂无退出记录")" />
     }
@@ -33,7 +46,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var item in Model)
+                    @foreach (var item in Model.Items)
                     {
                         <tr>
                             <td><span class="cell-main">@item.StudentName</span><span class="cell-sub">@item.StudentAccount</span></td>
@@ -46,6 +59,30 @@
                     }
                 </tbody>
             </table>
+        </div>
+        <div class="pagination">
+            <span class="pagination-info">第 @Model.Page / @Model.TotalPages 页，共 @Model.TotalCount 条</span>
+            <div class="pager">
+                <a class="page-btn @(!Model.HasPrevious ? "is-disabled" : "")"
+                   asp-action="ExitRecords"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-page="@(Model.Page - 1)">
+                    <svg class="icon"><use href="/icons.svg#chevron-left"></use></svg>
+                </a>
+                @for (var pageNumber = Math.Max(1, Model.Page - 2); pageNumber <= Math.Min(Model.TotalPages, Model.Page + 2); pageNumber++)
+                {
+                    <a class="page-btn @(pageNumber == Model.Page ? "is-current" : "")"
+                       asp-action="ExitRecords"
+                       asp-route-keyword="@ViewBag.Keyword"
+                       asp-route-page="@pageNumber">@pageNumber</a>
+                }
+                <a class="page-btn @(!Model.HasNext ? "is-disabled" : "")"
+                   asp-action="ExitRecords"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-page="@(Model.Page + 1)">
+                    <svg class="icon"><use href="/icons.svg#chevron-right"></use></svg>
+                </a>
+            </div>
         </div>
     }
 </div>

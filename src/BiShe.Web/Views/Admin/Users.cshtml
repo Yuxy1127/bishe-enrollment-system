@@ -1,4 +1,4 @@
-@model IReadOnlyList<UserSummaryDto>
+@model PagedResult<UserSummaryDto>
 @{
     ViewData["Title"] = "用户管理";
 }
@@ -39,9 +39,9 @@
 
 <div class="table-panel">
     <div class="table-toolbar">
-        <div><h3>用户列表</h3><p>共 @Model.Count 个账号</p></div>
+        <div><h3>用户列表</h3><p>共 @Model.TotalCount 个账号</p></div>
     </div>
-    @if (Model.Count == 0)
+    @if (Model.Items.Count == 0)
     {
         <partial name="_EmptyState" model="@("没有找到用户")" />
     }
@@ -61,7 +61,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var user in Model)
+                    @foreach (var user in Model.Items)
                     {
                         <tr>
                             <td><span class="cell-main">@user.Name</span><span class="cell-sub">@user.Account</span></td>
@@ -97,6 +97,30 @@
                     }
                 </tbody>
             </table>
+        </div>
+        <div class="pagination">
+            <span class="pagination-info">第 @Model.Page / @Model.TotalPages 页，共 @Model.TotalCount 条</span>
+            <div class="pager">
+                <a class="page-btn @(!Model.HasPrevious ? "is-disabled" : "")"
+                   asp-action="Users"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-page="@(Model.Page - 1)">
+                    <svg class="icon"><use href="/icons.svg#chevron-left"></use></svg>
+                </a>
+                @for (var pageNumber = Math.Max(1, Model.Page - 2); pageNumber <= Math.Min(Model.TotalPages, Model.Page + 2); pageNumber++)
+                {
+                    <a class="page-btn @(pageNumber == Model.Page ? "is-current" : "")"
+                       asp-action="Users"
+                       asp-route-keyword="@ViewBag.Keyword"
+                       asp-route-page="@pageNumber">@pageNumber</a>
+                }
+                <a class="page-btn @(!Model.HasNext ? "is-disabled" : "")"
+                   asp-action="Users"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-page="@(Model.Page + 1)">
+                    <svg class="icon"><use href="/icons.svg#chevron-right"></use></svg>
+                </a>
+            </div>
         </div>
     }
 </div>

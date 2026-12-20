@@ -193,7 +193,7 @@ stateDiagram-v2
 | UI-01 | 应用使用固定左侧导航（桌面 238px）和顶部上下文栏，内容区最大宽度 1560px | `_Layout.cshtml`、`.app-shell`、`.sidebar` |
 | UI-02 | 所有列表页按“搜索/筛选 → 表格 → 分页”排列；每页 8 条课题 | `Topics/Index.cshtml`、`.filter-panel`、`.table-panel`、`.pagination` |
 | UI-03 | 表格仅用于展示数据，不用于页面布局；页面主体使用 Grid/Flex | 所有 `Views/*.cshtml` 与 `site.css` |
-| UI-04 | 表单统一使用两列网格，介绍/要求字段跨两列；失焦与提交时显示校验反馈 | `_TopicForm.cshtml`、`.form-grid`、`site.js`、DataAnnotations |
+| UI-04 | 表单统一使用两列网格，介绍/要求字段跨两列；输入、失焦和提交时即时显示校验反馈 | `_TopicForm.cshtml`、`.form-grid`、`site.js`、DataAnnotations |
 | UI-05 | 破坏性操作必须先弹出确认对话框，确认后才提交 | `data-confirm` 表单与 `#confirmDialog`，见 `site.js` |
 | UI-06 | 报名状态使用固定颜色徽标：待审核金色、已录取绿色、未通过红色、失效棕金色、退出灰紫色 | `AppUi.ApplicationStatusClass`、`.status-*` |
 | UI-07 | 时间统一显示为 `yyyy-MM-dd HH:mm`，空值显示 `—` | `AppUi.DateTimeText`、`AppUi.ShortDate` |
