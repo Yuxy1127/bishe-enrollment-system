@@ -29,6 +29,15 @@ Web 只依赖应用接口；应用接口由基础设施实现。角色名称不�
 
 ## 2. 类图
 
+![系统核心实体类图](diagrams/system-class-diagram.png)
+
+高清源文件：
+
+- [PNG 图片](diagrams/system-class-diagram.png)
+- [SVG 矢量图](diagrams/system-class-diagram.svg)
+
+对应的 Mermaid 源如下：
+
 ```mermaid
 classDiagram
     class AppUser {
