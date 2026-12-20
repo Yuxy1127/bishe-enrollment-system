@@ -80,6 +80,7 @@
                                     <th>状态</th>
                                     <th>提交时间</th>
                                     <th>审核人</th>
+                                    <th style="width:130px">操作</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -94,11 +95,63 @@
                                         <td><span class="status @AppUi.ApplicationStatusClass(application.Status)">@AppUi.ApplicationStatusText(application.Status)</span></td>
                                         <td class="nowrap">@AppUi.DateTimeText(application.CreatedAt)</td>
                                         <td>@(application.ReviewerName ?? "—")</td>
+                                        <td>
+                                            @if (application.Status == ApplicationStatus.Pending)
+                                            {
+                                                <a class="text-link" asp-controller="Applications" asp-action="ReviewQueue"
+                                                   asp-route-keyword="@Model.Title">去审核</a>
+                                            }
+                                            else if (application.Status == ApplicationStatus.Approved)
+                                            {
+                                                <button type="button" class="btn btn-sm btn-danger-quiet"
+                                                        data-dialog-open="@($"exitDialog-{application.Id:N}")">办理退出</button>
+                                            }
+                                            else
+                                            {
+                                                <span class="muted">—</span>
+                                            }
+                                        </td>
                                     </tr>
                                 }
                             </tbody>
                         </table>
                     </div>
+                    @foreach (var application in Model.Applications.Where(x => x.Status == ApplicationStatus.Approved))
+                    {
+                        <dialog class="modal" id="@($"exitDialog-{application.Id:N}")">
+                            <form asp-controller="Applications" asp-action="Exit" method="post"
+                                  data-confirm="退出后该名额将释放，并记录办理人与时间。"
+                                  data-confirm-title="二次确认办理退出？">
+                                <input type="hidden" name="id" value="@application.Id" />
+                                <input type="hidden" name="topicId" value="@Model.Id" />
+                                <div class="modal-head">
+                                    <div>
+                                        <h2>办理学生退出</h2>
+                                        <p>@application.StudentName · @Model.Title</p>
+                                    </div>
+                                    <button type="button" class="dialog-close" data-dialog-close>
+                                        <svg class="icon"><use href="/icons.svg#x"></use></svg>
+                                    </button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="info-strip" style="margin-bottom:15px">
+                                        <svg class="icon"><use href="/icons.svg#triangle-alert"></use></svg>
+                                        <span>退出只能由本课题指导教师办理。学生端不提供退出入口。</span>
+                                    </div>
+                                    <div class="field">
+                                        <label for="detail-exit-reason-@application.Id">退出原因</label>
+                                        <textarea id="detail-exit-reason-@application.Id" name="reason"
+                                                  required minlength="5" maxlength="500"
+                                                  placeholder="记录线下沟通结果与退出原因"></textarea>
+                                    </div>
+                                </div>
+                                <div class="modal-actions">
+                                    <button type="button" class="btn btn-secondary" data-dialog-close>取消</button>
+                                    <button type="submit" class="btn btn-danger">确认办理退出</button>
+                                </div>
+                            </form>
+                        </dialog>
+                    }
                 }
             </section>
         }

@@ -83,6 +83,14 @@ public sealed class AccountController(
     public IActionResult ChangePassword() => View(new ChangePasswordViewModel());
 
     [Authorize]
+    [HttpGet]
+    public async Task<IActionResult> Profile(CancellationToken ct)
+    {
+        var model = await accounts.GetProfileAsync(CurrentUserId, ct);
+        return model is null ? NotFound() : View(model);
+    }
+
+    [Authorize]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model, CancellationToken ct)

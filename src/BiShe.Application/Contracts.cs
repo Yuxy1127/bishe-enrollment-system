@@ -16,6 +16,14 @@ public sealed record ServiceResult<T>(bool Success, string Message, T? Data)
 
 public sealed record CurrentUserDto(Guid Id, string Account, string Name, string? Major);
 
+public sealed record UserProfileDto(
+    Guid Id,
+    string Account,
+    string Name,
+    string? Email,
+    string? Major,
+    IReadOnlyList<string> Roles);
+
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount)
 {
     public int TotalPages => Math.Max(1, (int)Math.Ceiling(TotalCount / (double)PageSize));

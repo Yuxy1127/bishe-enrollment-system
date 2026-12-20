@@ -1,0 +1,151 @@
+@model PagedResult<TopicSummaryDto>
+@{
+    ViewData["Title"] = "我的课题";
+}
+
+<div class="page-head">
+    <div>
+        <h2>我的课题</h2>
+        <p>集中查看您负责的课题、报名进度和待处理事项，并直接进入详情、审核或退出办理。</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-primary" asp-action="Create">
+            <svg class="icon"><use href="/icons.svg#plus"></use></svg>
+            发布课题
+        </a>
+    </div>
+</div>
+
+<form method="get" class="filter-panel">
+    <div class="filter-row">
+        <div class="field field-wide">
+            <label for="keyword">搜索我的课题</label>
+            <input id="keyword" name="keyword" value="@ViewBag.Keyword" placeholder="搜索题目、简介或专业" />
+        </div>
+        <div class="field">
+            <label for="status">课题状态</label>
+            <select id="status" name="status">
+                <option value="">全部状态</option>
+                <option value="published" selected="@(ViewBag.Status == "published" ? "selected" : null)">报名中</option>
+                <option value="full" selected="@(ViewBag.Status == "full" ? "selected" : null)">已满额</option>
+                <option value="closed" selected="@(ViewBag.Status == "closed" ? "selected" : null)">已关闭</option>
+                <option value="withdrawn" selected="@(ViewBag.Status == "withdrawn" ? "selected" : null)">已撤回</option>
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button class="btn btn-primary" type="submit">
+                <svg class="icon"><use href="/icons.svg#search"></use></svg>
+                筛选
+            </button>
+            <a class="btn btn-secondary" asp-action="My">重置</a>
+        </div>
+    </div>
+</form>
+
+<div class="table-panel">
+    <div class="table-toolbar">
+        <div>
+            <h3>我负责的课题</h3>
+            <p>共 @Model.TotalCount 个课题</p>
+        </div>
+        <div class="data-summary">
+            <span class="summary-chip"><strong>@Model.Items.Sum(x => x.PendingCount)</strong> 份待审核</span>
+            <span class="summary-chip"><strong>@Model.Items.Sum(x => x.ApprovedCount)</strong> 名已录取</span>
+        </div>
+    </div>
+
+    @if (Model.Items.Count == 0)
+    {
+        <partial name="_EmptyState" model="@("当前没有符合条件的课题")" />
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th style="min-width:260px">课题</th>
+                        <th>面向专业</th>
+                        <th>名额进度</th>
+                        <th>待审核</th>
+                        <th>状态</th>
+                        <th>更新时间</th>
+                        <th style="width:230px">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var topic in Model.Items)
+                    {
+                        var percent = topic.Capacity == 0 ? 0 : Math.Min(100, topic.ApprovedCount * 100 / topic.Capacity);
+                        <tr>
+                            <td>
+                                <a class="cell-main" asp-action="Details" asp-route-id="@topic.Id">@topic.Title</a>
+                                <span class="cell-sub">@topic.Description</span>
+                            </td>
+                            <td>@topic.Major</td>
+                            <td style="min-width:130px">
+                                <div style="display:flex;justify-content:space-between;gap:8px">
+                                    <span>@topic.ApprovedCount / @topic.Capacity</span>
+                                    <span class="muted" style="font-size:10px">剩余 @Math.Max(0, topic.Capacity - topic.ApprovedCount)</span>
+                                </div>
+                                <div class="progress @(topic.ApprovedCount >= topic.Capacity ? "is-full" : "")" style="margin-top:5px">
+                                    <span style="width:@percent%"></span>
+                                </div>
+                            </td>
+                            <td>@topic.PendingCount</td>
+                            <td>
+                                <span class="status @AppUi.TopicStatusClass(topic.Status, topic.ApprovedCount, topic.Capacity)">
+                                    @AppUi.TopicStatusText(topic.Status, topic.ApprovedCount, topic.Capacity)
+                                </span>
+                            </td>
+                            <td class="nowrap muted">@AppUi.DateTimeText(topic.UpdatedAt)</td>
+                            <td>
+                                <div class="cell-actions">
+                                    <a class="btn btn-sm btn-secondary" asp-action="Details" asp-route-id="@topic.Id">课题详情</a>
+                                    @if (topic.PendingCount > 0)
+                                    {
+                                        <a class="btn btn-sm" asp-controller="Applications" asp-action="ReviewQueue"
+                                           asp-route-keyword="@topic.Title">去审核</a>
+                                    }
+                                    @if (topic.ApprovedCount > 0)
+                                    {
+                                        <a class="btn btn-sm btn-danger-quiet" asp-controller="Applications" asp-action="ReviewQueue"
+                                           asp-route-status="Approved" asp-route-keyword="@topic.Title">办理退出</a>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pagination">
+            <span class="pagination-info">第 @Model.Page / @Model.TotalPages 页，共 @Model.TotalCount 个课题</span>
+            <div class="pager">
+                <a class="page-btn @(!Model.HasPrevious ? "is-disabled" : "")"
+                   asp-action="My"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-status="@ViewBag.Status"
+                   asp-route-page="@(Model.Page - 1)">
+                    <svg class="icon"><use href="/icons.svg#chevron-left"></use></svg>
+                </a>
+                @for (var pageNumber = Math.Max(1, Model.Page - 2); pageNumber <= Math.Min(Model.TotalPages, Model.Page + 2); pageNumber++)
+                {
+                    <a class="page-btn @(pageNumber == Model.Page ? "is-current" : "")"
+                       asp-action="My"
+                       asp-route-keyword="@ViewBag.Keyword"
+                       asp-route-status="@ViewBag.Status"
+                       asp-route-page="@pageNumber">@pageNumber</a>
+                }
+                <a class="page-btn @(!Model.HasNext ? "is-disabled" : "")"
+                   asp-action="My"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-status="@ViewBag.Status"
+                   asp-route-page="@(Model.Page + 1)">
+                    <svg class="icon"><use href="/icons.svg#chevron-right"></use></svg>
+                </a>
+            </div>
+        </div>
+    }
+</div>

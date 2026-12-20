@@ -28,6 +28,26 @@ public sealed class AccountService(AppDbContext db) : IAccountService
             .SingleOrDefaultAsync(ct);
     }
 
+    public async Task<UserProfileDto?> GetProfileAsync(Guid userId, CancellationToken ct = default)
+    {
+        var user = await db.Users.AsNoTracking()
+            .Include(x => x.UserRoles)
+            .ThenInclude(x => x.Role)
+            .SingleOrDefaultAsync(x => x.Id == userId && x.IsActive, ct);
+        if (user is null)
+        {
+            return null;
+        }
+
+        return new UserProfileDto(
+            user.Id,
+            user.Account,
+            user.Name,
+            user.Email,
+            user.Major,
+            user.UserRoles.Select(x => x.Role.Name).OrderBy(x => x).ToList());
+    }
+
     public async Task<ServiceResult> ChangePasswordAsync(
         Guid userId,
         string currentPassword,

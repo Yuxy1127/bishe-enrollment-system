@@ -54,10 +54,18 @@ public sealed class ApplicationsController(IEnrollmentService enrollments) : App
     [RequirePermission(PermissionCodes.ApplicationsExit)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Exit(Guid id, string reason, CancellationToken ct)
+    public async Task<IActionResult> Exit(
+        Guid id,
+        string reason,
+        Guid? topicId,
+        CancellationToken ct)
     {
         var result = await enrollments.ExitAsync(id, CurrentUserId, reason, ct);
         Flash(result);
+        if (topicId.HasValue)
+        {
+            return RedirectToAction("Details", "Topics", new { id = topicId.Value });
+        }
         return RedirectToAction(nameof(ReviewQueue), new { status = "Approved" });
     }
 

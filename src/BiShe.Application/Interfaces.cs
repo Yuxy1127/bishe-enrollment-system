@@ -4,6 +4,7 @@ public interface IAccountService
 {
     Task<CurrentUserDto?> ValidateLoginAsync(string account, string password, CancellationToken ct = default);
     Task<CurrentUserDto?> GetUserAsync(Guid userId, CancellationToken ct = default);
+    Task<UserProfileDto?> GetProfileAsync(Guid userId, CancellationToken ct = default);
     Task<ServiceResult> ChangePasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken ct = default);
     Task<IReadOnlySet<string>> GetPermissionsAsync(Guid userId, CancellationToken ct = default);
     Task<IReadOnlyList<UserSummaryDto>> GetUsersAsync(string? keyword, CancellationToken ct = default);

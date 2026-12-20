@@ -39,6 +39,45 @@ public sealed class TopicsController(
         return View(result);
     }
 
+    [RequirePermission(PermissionCodes.TopicsManageOwn)]
+    public async Task<IActionResult> My(
+        string? keyword,
+        string? status,
+        int page = 1,
+        CancellationToken ct = default)
+    {
+        var managed = await topics.GetManagedTopicsAsync(CurrentUserId, ct);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var value = keyword.Trim();
+            managed = managed.Where(x =>
+                x.Title.Contains(value, StringComparison.OrdinalIgnoreCase) ||
+                x.Description.Contains(value, StringComparison.OrdinalIgnoreCase) ||
+                x.Major.Contains(value, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        managed = status?.ToLowerInvariant() switch
+        {
+            "published" => managed.Where(x =>
+                x.Status == TopicStatus.Published && x.ApprovedCount < x.Capacity).ToList(),
+            "full" => managed.Where(x =>
+                x.Status == TopicStatus.Published && x.ApprovedCount >= x.Capacity).ToList(),
+            "closed" => managed.Where(x => x.Status == TopicStatus.Closed).ToList(),
+            "withdrawn" => managed.Where(x => x.Status == TopicStatus.Withdrawn).ToList(),
+            _ => managed
+        };
+
+        ViewBag.Keyword = keyword;
+        ViewBag.Status = status;
+        const int pageSize = 8;
+        var pageNumber = Math.Max(1, page);
+        var total = managed.Count;
+        var items = managed
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+        return View(new PagedResult<TopicSummaryDto>(items, pageNumber, pageSize, total));
+    }
+
     [RequirePermission(PermissionCodes.TopicsView)]
     public async Task<IActionResult> Details(Guid id, CancellationToken ct)
     {

@@ -42,6 +42,7 @@
                 </div>
 
                 @if (permissions.Contains(PermissionCodes.TopicsView) ||
+                     permissions.Contains(PermissionCodes.TopicsManageOwn) ||
                      permissions.Contains(PermissionCodes.ApplicationsViewOwn) ||
                      permissions.Contains(PermissionCodes.ApplicationsReview) ||
                      permissions.Contains(PermissionCodes.StudentResultView) ||
@@ -51,9 +52,16 @@
                         <span class="nav-label">选题与指导</span>
                         @if (permissions.Contains(PermissionCodes.TopicsView))
                         {
-                            <a class="nav-item @Active("Topics")" asp-controller="Topics" asp-action="Index">
+                            <a class="nav-item @Active("Topics", "Index", "Details", "Create", "Edit", "Form")" asp-controller="Topics" asp-action="Index">
                                 <svg class="icon"><use href="/icons.svg#book-open"></use></svg>
                                 <span>课题库</span>
+                            </a>
+                        }
+                        @if (permissions.Contains(PermissionCodes.TopicsManageOwn))
+                        {
+                            <a class="nav-item @Active("Topics", "My")" asp-controller="Topics" asp-action="My">
+                                <svg class="icon"><use href="/icons.svg#user-check"></use></svg>
+                                <span>我的课题</span>
                             </a>
                         }
                         @if (permissions.Contains(PermissionCodes.ApplicationsViewOwn))
@@ -180,6 +188,10 @@
                             <svg class="icon chevron"><use href="/icons.svg#chevron-down"></use></svg>
                         </summary>
                         <div class="user-popover">
+                            <a asp-controller="Account" asp-action="Profile">
+                                <svg class="icon"><use href="/icons.svg#user"></use></svg>
+                                个人信息
+                            </a>
                             <a asp-controller="Account" asp-action="ChangePassword">
                                 <svg class="icon"><use href="/icons.svg#key-round"></use></svg>
                                 修改密码
