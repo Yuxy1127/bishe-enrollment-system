@@ -1,4 +1,7 @@
-﻿CREATE TABLE [Batches] (
+USE [BiSheEnrollment];
+GO
+
+CREATE TABLE [Batches] (
     [Id] uniqueidentifier NOT NULL,
     [AcademicYear] nvarchar(20) NOT NULL,
     [Name] nvarchar(100) NOT NULL,
