@@ -2,6 +2,8 @@
 
 一个面向本科毕业设计师生双选的 ASP.NET Core 管理系统。系统覆盖课题发布、教师“我的课题”、学生报名与个人信息、教师审核、唯一录取联动、指导教师办理退出、批次配置、RBAC0 授权、统计与审计日志。
 
+https://github.com/Yuxy1127/bishe-enrollment-system.git
+
 - 原始题目：[第一题-毕设报名管理系统1207.md](docs/第一题-毕设报名管理系统1207.md)
 
 ![管理端工作台](docs/screenshots/admin-dashboard.png)
@@ -130,6 +132,8 @@ dotnet run --project src/BiShe.Web/BiShe.Web.csproj
 详细设计、类图、状态机、权限矩阵、非功能需求、设计规范和业务流程实现位置见 [docs/design.md](docs/design.md)。
 
 编译、页面、移动端和端到端流程检查记录见 [docs/verification.md](docs/verification.md)。
+
+答辩讲解、RBAC 授权链路、核心代码解释和设计取舍见 [docs/defense-guide.md](docs/defense-guide.md)。
 
 ## 可选：无 SQL Server 时查看界面
 
