@@ -58,7 +58,7 @@ public interface ITopicInvitationService
 {
     Task<IReadOnlyList<TopicInvitationDto>> GetMyInvitationsAsync(Guid studentId, CancellationToken ct = default);
     Task<IReadOnlyList<TopicInvitationDto>> GetTeacherInvitationsAsync(Guid teacherId, Guid? topicId, CancellationToken ct = default);
-    Task<IReadOnlyList<InvitationCandidateDto>> SearchEligibleStudentsAsync(Guid topicId, Guid teacherId, string? keyword, CancellationToken ct = default);
+    Task<IReadOnlyList<InvitationCandidateDto>> SearchStudentsAsync(Guid topicId, Guid teacherId, string? keyword, CancellationToken ct = default);
     Task<ServiceResult> SendAsync(Guid topicId, Guid studentId, Guid teacherId, string? message, CancellationToken ct = default);
     Task<ServiceResult> AcceptAsync(Guid invitationId, Guid studentId, CancellationToken ct = default);
     Task<ServiceResult> RejectAsync(Guid invitationId, Guid studentId, CancellationToken ct = default);

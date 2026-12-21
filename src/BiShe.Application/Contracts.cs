@@ -174,7 +174,9 @@ public sealed record InvitationCandidateDto(
     Guid StudentId,
     string StudentName,
     string StudentAccount,
-    string? Major);
+    string? Major,
+    bool IsEligible,
+    string? IneligibleReason);
 
 public sealed record DashboardDto(
     string GreetingName,

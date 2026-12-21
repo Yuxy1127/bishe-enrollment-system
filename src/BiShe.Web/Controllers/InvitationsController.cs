@@ -76,7 +76,7 @@ public sealed class InvitationsController(
         IReadOnlyList<TopicInvitationDto> sent = [];
         if (selectedTopic is not null)
         {
-            candidates = await invitations.SearchEligibleStudentsAsync(
+            candidates = await invitations.SearchStudentsAsync(
                 selectedTopic.Id,
                 CurrentUserId,
                 keyword,

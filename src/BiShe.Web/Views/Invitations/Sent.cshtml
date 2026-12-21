@@ -74,7 +74,7 @@ else
 
         <div class="table-panel">
             <div class="table-toolbar">
-                <div><h3>可邀请学生</h3><p>搜索并发送邀请；同一学生不能重复收到待处理邀请</p></div>
+                <div><h3>搜索结果</h3><p>仅显示具有提交报名权限的学生账号；不符合条件的学生会显示原因</p></div>
             </div>
             @if (Model.Candidates.Count == 0)
             {
@@ -88,6 +88,7 @@ else
                             <tr>
                                 <th>学生</th>
                                 <th>专业</th>
+                                <th>邀请资格</th>
                                 <th style="min-width:360px">发送邀请</th>
                             </tr>
                         </thead>
@@ -98,12 +99,29 @@ else
                                     <td><span class="cell-main">@candidate.StudentName</span><span class="cell-sub">@candidate.StudentAccount</span></td>
                                     <td>@(candidate.Major ?? "-")</td>
                                     <td>
-                                        <form asp-action="Send" method="post" class="inline-actions">
-                                            <input type="hidden" name="topicId" value="@selected.Id" />
-                                            <input type="hidden" name="studentId" value="@candidate.StudentId" />
-                                            <input name="message" maxlength="500" placeholder="邀请说明（可选）" style="min-width:190px" />
-                                            <button type="submit" class="btn btn-sm btn-primary">发送邀请</button>
-                                        </form>
+                                        @if (candidate.IsEligible)
+                                        {
+                                            <span class="status status-approved">可邀请</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="status status-muted">@candidate.IneligibleReason</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (candidate.IsEligible)
+                                        {
+                                            <form asp-action="Send" method="post" class="inline-actions">
+                                                <input type="hidden" name="topicId" value="@selected.Id" />
+                                                <input type="hidden" name="studentId" value="@candidate.StudentId" />
+                                                <input name="message" maxlength="500" placeholder="邀请说明（可选）" style="min-width:190px" />
+                                                <button type="submit" class="btn btn-sm btn-primary">发送邀请</button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="muted">不可发送</span>
+                                        }
                                     </td>
                                 </tr>
                             }

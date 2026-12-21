@@ -57,7 +57,7 @@ public sealed class TopicInvitationService(AppDbContext db) : ITopicInvitationSe
             .ToList();
     }
 
-    public async Task<IReadOnlyList<InvitationCandidateDto>> SearchEligibleStudentsAsync(
+    public async Task<IReadOnlyList<InvitationCandidateDto>> SearchStudentsAsync(
         Guid topicId,
         Guid teacherId,
         string? keyword,
@@ -70,9 +70,17 @@ public sealed class TopicInvitationService(AppDbContext db) : ITopicInvitationSe
                     t.TeacherId == teacherId &&
                     t.AssignmentRole == TeacherAssignmentRole.Primary &&
                     t.InvitationStatus == InvitationStatus.Accepted))
-            .Select(x => new { x.Id, x.Major, x.Status })
+            .Select(x => new
+            {
+                x.Id,
+                x.Major,
+                x.Status,
+                x.Capacity,
+                BatchIsOpen = x.Batch.IsOpen,
+                BatchResultsPublished = x.Batch.ResultsPublished
+            })
             .SingleOrDefaultAsync(ct);
-        if (topic is null || topic.Status != TopicStatus.Published)
+        if (topic is null)
         {
             return [];
         }
@@ -95,24 +103,23 @@ public sealed class TopicInvitationService(AppDbContext db) : ITopicInvitationSe
         var candidates = await usersQuery
             .OrderBy(x => x.Name)
             .Take(100)
-            .Select(x => new InvitationCandidateDto(x.Id, x.Name, x.Account, x.Major))
+            .Select(x => new { x.Id, x.Name, x.Account, x.Major })
             .ToListAsync(ct);
         if (candidates.Count == 0)
         {
             return [];
         }
 
-        var studentIds = candidates.Select(x => x.StudentId).ToList();
-        var blockedByApplication = await db.Applications.AsNoTracking()
+        var studentIds = candidates.Select(x => x.Id).ToList();
+        var applicationRows = await db.Applications.AsNoTracking()
             .Where(x =>
                 studentIds.Contains(x.StudentId) &&
                 (x.TopicId == topicId ||
                  x.Status == ApplicationStatus.Approved ||
                  x.Status == ApplicationStatus.Exited))
-            .Select(x => x.StudentId)
-            .Distinct()
+            .Select(x => new { x.StudentId, x.TopicId, x.Status })
             .ToListAsync(ct);
-        var blockedByPendingInvitation = await db.TopicInvitations.AsNoTracking()
+        var pendingInvitationStudents = await db.TopicInvitations.AsNoTracking()
             .Where(x =>
                 x.TopicId == topicId &&
                 x.Status == TopicInvitationStatus.Pending &&
@@ -120,13 +127,64 @@ public sealed class TopicInvitationService(AppDbContext db) : ITopicInvitationSe
             .Select(x => x.StudentId)
             .Distinct()
             .ToListAsync(ct);
-        var blocked = blockedByApplication.Concat(blockedByPendingInvitation).ToHashSet();
+        var pendingInvitationSet = pendingInvitationStudents.ToHashSet();
+        var approvedCount = await db.Applications.CountAsync(x =>
+            x.TopicId == topicId && x.Status == ApplicationStatus.Approved, ct);
 
-        return candidates
-            .Where(x => !blocked.Contains(x.StudentId))
-            .Where(x => EnrollmentService.IsMajorEligible(x.Major, topic.Major))
-            .Take(50)
-            .ToList();
+        var rows = new List<InvitationCandidateDto>();
+        foreach (var candidate in candidates)
+        {
+            var studentApplications = applicationRows
+                .Where(x => x.StudentId == candidate.Id)
+                .ToList();
+            string? reason = null;
+            if (topic.Status != TopicStatus.Published)
+            {
+                reason = "课题当前不可邀请";
+            }
+            else if (!topic.BatchIsOpen)
+            {
+                reason = "批次已关闭";
+            }
+            else if (topic.BatchResultsPublished)
+            {
+                reason = "结果已发布";
+            }
+            else if (studentApplications.Any(x => x.Status == ApplicationStatus.Approved))
+            {
+                reason = "已有录取记录";
+            }
+            else if (studentApplications.Any(x => x.Status == ApplicationStatus.Exited))
+            {
+                reason = "已有退出记录";
+            }
+            else if (approvedCount >= topic.Capacity)
+            {
+                reason = "课题名额已满";
+            }
+            else if (!EnrollmentService.IsMajorEligible(candidate.Major, topic.Major))
+            {
+                reason = "专业不匹配";
+            }
+            else if (studentApplications.Any(x => x.TopicId == topicId))
+            {
+                reason = "已有本课题报名记录";
+            }
+            else if (pendingInvitationSet.Contains(candidate.Id))
+            {
+                reason = "已有待处理邀请";
+            }
+
+            rows.Add(new InvitationCandidateDto(
+                candidate.Id,
+                candidate.Name,
+                candidate.Account,
+                candidate.Major,
+                reason is null,
+                reason));
+        }
+
+        return rows.Take(50).ToList();
     }
 
     public async Task<ServiceResult> SendAsync(
