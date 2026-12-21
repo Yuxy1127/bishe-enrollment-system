@@ -1,231 +1,952 @@
-# 毕设报名管理系统答辩说明
+# 毕设报名管理系统答辩文档
 
-## 1. 项目一句话介绍
+本文档按照老师提出的 6 项检查内容重新整理，目标是在现场检查时能够快速打开文件、指出代码、说明设计意图并回答问题。
 
-本系统采用 ASP.NET Core MVC、Entity Framework Core 和 SQL Server，实现了毕业设计课题发布、学生报名、教师审核、唯一录取联动、教师办理退出、批次管理、RBAC0 权限控制、统计和审计日志。
+项目一句话介绍：
 
-系统按四层组织：
+> 本系统采用 ASP.NET Core MVC、Entity Framework Core 和 SQL Server，实现毕业设计批次管理、课题发布、学生报名、教师审核、唯一录取联动、教师办理退出、RBAC0 权限控制和审计日志。
+
+系统分为四层：
 
 ```text
-BiShe.Domain          领域实体、枚举和权限码
-BiShe.Application     DTO、服务接口和返回结果
-BiShe.Infrastructure  EF Core、业务实现、事务与数据库初始化
-BiShe.Web             MVC 控制器、Razor 页面、授权策略和前端资源
+BiShe.Domain          领域实体、枚举、权限码
+BiShe.Application     DTO、服务接口、ServiceResult
+BiShe.Infrastructure  EF Core、业务实现、事务、数据库初始化
+BiShe.Web             MVC 控制器、Razor 页面、授权策略、CSS/JavaScript
 ```
 
-Web 控制器依赖应用层接口，基础设施层实现接口，领域层不依赖数据库或 Web。
+核心原则：
 
----
+```text
+接口权限由 RBAC 权限码决定
+数据范围由服务层课题归属决定
+并发一致性由事务、行锁和唯一索引兜底
+```
 
-## 2. 系统中有哪些类
+## 0. 老师检查项速查
 
-### 2.1 领域实体类
-
-位置：`src/BiShe.Domain/Entities.cs`
-
-| 类 | 作用 | 关键关系 |
+| 检查项 | 本文档位置 | 现场打开的文件 |
 |---|---|---|
-| `AppUser` | 系统用户 | 可关联多个角色、多个报名和审计日志 |
-| `Role` | 角色 | 与用户、权限都是多对多 |
-| `Permission` | 权限点 | 一个权限点可分配给多个角色 |
-| `UserRole` | 用户角色关联类 | 联合主键 `UserId + RoleId` |
-| `RolePermission` | 角色权限关联类 | 联合主键 `RoleId + PermissionId` |
-| `Batch` | 毕业设计批次 | 一个批次包含多个课题 |
-| `Topic` | 课题 | 属于一个批次，包含报名和指导教师关系 |
-| `TopicTeacher` | 课题与教师的关系 | 当前业务只使用一名 `Primary + Accepted` 教师 |
-| `Application` | 学生报名 | 包含报名、审核、退出及状态原因 |
-| `AuditLog` | 操作审计日志 | 可关联操作用户 |
-
-核心关系：
-
-```text
-AppUser 1 ── * UserRole * ── 1 Role
-Role 1 ── * RolePermission * ── 1 Permission
-
-Batch 1 ── * Topic
-Topic 1 ── * TopicTeacher * ── 1 AppUser（指导教师）
-Topic 1 ── * Application * ── 1 AppUser（学生）
-AppUser 0..1 ── * Application（审核人 / 退出办理人）
-AppUser 0..1 ── * AuditLog
-```
-
-实体类本身只保存状态和导航属性，不直接依赖数据库访问代码。
-
-### 2.2 枚举与权限码
-
-位置：`src/BiShe.Domain/Enums.cs`
-
-| 类型 | 作用 |
-|---|---|
-| `ApplicationStatus` | 待审核、已录取、未通过、已撤回、已失效、已退出 |
-| `TopicStatus` | 报名中、已关闭、已撤回 |
-| `TeacherAssignmentRole` | 旧数据兼容字段，当前只使用 `Primary` |
-| `InvitationStatus` | 旧数据兼容字段，当前只使用 `Accepted` |
-| `PermissionCodes` | 维护系统权限码常量及权限目录 |
-
-`PermissionCodes` 只定义“系统有哪些权限码”，不决定某个用户是否有权限。用户是否拥有权限由数据库中的 `RolePermissions` 决定。
-
-### 2.3 应用接口和数据传输对象
-
-位置：
-
-- `src/BiShe.Application/Interfaces.cs`
-- `src/BiShe.Application/Contracts.cs`
-
-主要接口：
-
-| 接口 | 职责 |
-|---|---|
-| `IAccountService` | 登录、改密、用户、角色和权限查询 |
-| `IBatchService` | 批次维护和结果发布 |
-| `ITopicService` | 课题发布、查询、编辑、关闭、撤回 |
-| `IEnrollmentService` | 报名、审核、退出和最终归属 |
-| `IDashboardService` | 工作台统计和待办 |
-| `IStatisticsService` | 全局统计和名单导出 |
-| `IAuditService` | 审计日志查询与写入 |
-
-DTO 用于服务层与 Web 层之间传递数据，例如：
-
-- `CurrentUserDto`
-- `UserProfileDto`
-- `TopicSummaryDto`
-- `TopicDetailsDto`
-- `ReviewApplicationDto`
-- `MyApplicationDto`
-- `DashboardDto`
-- `StatisticsDto`
-- `AuditLogDto`
-
-`ServiceResult` 和 `ServiceResult<T>` 用于统一表示业务操作成功或失败，不把业务失败直接变成 HTTP 500。
-
-### 2.4 基础设施实现类
-
-位置：`src/BiShe.Infrastructure`
-
-| 类 | 作用 |
-|---|---|
-| `AppDbContext` | EF Core 上下文，配置表、主外键、唯一索引和状态 |
-| `DbInitializer` | 首次启动时建库并写入角色、权限、账号、批次、课题和报名 |
-| `AccountService` | 实现登录、授权数据查询和用户角色维护 |
-| `BatchService` | 实现批次和结果发布 |
-| `TopicService` | 实现课题查询、维护和教师课题范围校验 |
-| `EnrollmentService` | 实现报名、审核、唯一录取联动和退出事务 |
-| `DashboardService` | 汇总当前用户的工作台指标 |
-| `StatisticsService` | 统计与 CSV 导出 |
-| `AuditService` | 查询并写入审计日志 |
-| `PasswordHasher` | PBKDF2-SHA256 密码哈希和固定时间比较 |
-| `DependencyInjection` | 注册全部服务实现 |
-
-### 2.5 Web 控制器
-
-位置：`src/BiShe.Web/Controllers`
-
-| 控制器 | 作用 |
-|---|---|
-| `AppController` | 提供当前用户 ID、分页辅助和操作提示 |
-| `AccountController` | 登录、登出、修改密码、个人信息 |
-| `HomeController` | 工作台和错误页面 |
-| `TopicsController` | 课题库、我的课题、详情、发布、编辑、关闭、撤回 |
-| `ApplicationsController` | 我的报名、报名审核、退出记录、最终归属 |
-| `StudentsController` | 教师查看指导的学生 |
-| `AdminController` | 用户、角色、授权、批次、统计、日志 |
-
-联合指导模块按教师要求删除，`JointController`、联合指导页面及对应权限已经移除。
-
-### 2.6 授权相关类
-
-位置：`src/BiShe.Web/Authorization/PermissionAuthorization.cs`
-
-| 类 | 作用 |
-|---|---|
-| `PermissionRequirement` | 表示一个“必须拥有某权限码”的授权要求 |
-| `RequirePermissionAttribute` | 在控制器或方法上声明权限 |
-| `PermissionPolicyProvider` | 根据 `Permission:xxx` 策略名动态生成授权策略 |
-| `PermissionAuthorizationHandler` | 查询用户权限并决定 `context.Succeed` |
-
-### 2.7 ViewModel 和校验类
-
-位置：`src/BiShe.Web/ViewModels/Forms.cs`
-
-- `LoginViewModel`
-- `ChangePasswordViewModel`
-- `TopicFormViewModel`
-- `CreateUserViewModel`
-- `RoleFormViewModel`
-- `BatchFormViewModel`
-
-这些类通过 DataAnnotations 声明必填、长度、范围、邮箱和密码一致性规则。
+| 1. 核心功能性需求 | 第 1 节 | `EnrollmentService.cs`、`AppDbContext.cs` |
+| 2. 可量化非功能需求 | 第 2 节 | `PasswordHasher.cs`、`DbInitializer.cs` |
+| 3. 设计规范及至少 5 段代码 | 第 3 节 | `site.css`、`site.js`、`AppUi.cs`、`_EmptyState.cshtml` |
+| 4. 数据库设计与 E-R 图 | 第 4 节 | `database-er-diagram.svg`、`Entities.cs`、`AppDbContext.cs` |
+| 5. 认证授权注册、注入和链路 | 第 5 节 | `Program.cs`、`DependencyInjection.cs`、`PermissionAuthorization.cs` |
+| 6. 第三方组件与许可证 | 第 6 节 | `BiShe.Infrastructure.csproj`、`THIRD_PARTY_NOTICES.md`、`lucide-LICENSE.txt` |
 
 ---
 
-## 3. RBAC0 权限模型
+## 1. 核心功能性需求：R5 唯一录取联动
 
-### 3.1 模型结构
+### 1.1 为什么选择它
+
+本系统的核心业务不是简单的增删改查，而是“学生报名、教师审核、唯一录取和状态联动”。其中 R5 唯一录取联动最能体现业务价值、数据一致性和并发控制能力。
+
+它可以同时检查以下设计：
+
+- 业务状态机：`Pending -> Approved`、`Pending -> Invalidated`。
+- 服务层数据范围：只有本课题的 `Primary + Accepted` 教师可以审核。
+- 并发控制：`Serializable` 事务和 SQL Server 行锁。
+- 数据库兜底：过滤唯一索引 `UX_Applications_OneApprovedPerStudent`。
+- 审计追踪：审核通过和联动失效记录可追溯。
+
+### 1.2 需求描述
+
+> 功能编号：F-R5
+>
+> 功能名称：唯一录取联动
+>
+> 使用角色：指导教师、学生、管理员（查看结果和日志）
+>
+> 前置条件：批次处于审核开放期；课题有效；报名状态为待审核；审核教师是本课题的有效指导教师。
+
+当指导教师审核通过学生的某一份报名时，系统必须保证该学生最多只有一个有效录取结果，并自动处理该学生的其他待审核报名。
+
+### 1.3 主流程
+
+1. 教师进入“报名审核”，系统只返回当前教师有效指导课题下的报名。
+2. 教师点击审核通过。
+3. 服务端再次确认当前教师是该课题的 `Primary + Accepted` 教师。
+4. 服务端确认报名仍为 `Pending`，批次处于审核开放期。
+5. 服务端锁定课题记录，重新检查学生专业、课题名额和学生是否已被其他课题录取。
+6. 当前报名状态改为 `Approved`，记录审核人、审核时间和审核意见。
+7. 同一学生的其他 `Pending` 报名改为 `Invalidated`，原因写为“已被其他课题录取”。
+8. 同一事务写入审计日志并提交。
+9. 学生端“我的报名”显示已录取和已失效状态；管理员可在操作日志中查看记录。
+
+状态变化：
 
 ```text
-用户 AppUser
-  → UserRoles
-  → 角色 Role
-  → RolePermissions
-  → 权限点 Permission
+Pending -> Approved
+Pending -> Invalidated（其他待审核报名）
 ```
 
-用户与角色是多对多，角色与权限也是多对多；没有角色继承，没有角色互斥约束，符合 RBAC0。
+### 1.4 异常和边界条件
 
-一个用户可以同时拥有多个角色，其最终权限是多个角色权限的并集。
-
-### 3.2 内置角色
-
-| 角色 | 主要权限 |
+| 场景 | 结果 |
 |---|---|
-| 管理员 | 用户、角色授权、批次、统计、日志、结果发布、退出记录 |
-| 教师 | 发布和维护本人课题、审核报名、办理退出、查看指导的学生 |
-| 学生 | 浏览课题、提交或撤回报名、查看我的报名和最终归属 |
+| 审核人不是本课题教师 | 返回“您无权审核该课题的报名” |
+| 报名已被处理 | 返回“该报名已处理，请刷新列表” |
+| 不在审核开放期 | 拒绝审核 |
+| 学生专业与课题面向专业不匹配 | 拒绝审核通过 |
+| 课题名额已满 | 拒绝审核通过 |
+| 学生已被其他课题录取 | 拒绝重复录取 |
+| 两名教师并发通过同一学生 | 事务与过滤唯一索引阻止第二条 `Approved`，失败方返回并发冲突提示 |
 
-管理员默认没有教师和学生的业务权限，这体现最小权限原则。如果管理员需要发布课题，可以额外分配教师角色。
+### 1.5 验收标准
 
-### 3.3 查询当前用户权限
+1. 审核通过一份报名后，该报名状态必须为 `Approved`。
+2. 同一学生的其他 `Pending` 报名必须为 `Invalidated`，原因为“已被其他课题录取”。
+3. 数据库中同一学生的 `Approved` 记录数量不得超过 1。
+4. 非本课题教师即使拥有 `Applications.Review` 权限，也不能审核该报名。
+5. 只有成功提交的事务产生审核日志；失败请求不能留下半提交数据。
 
-`AccountService.GetPermissionsAsync` 执行：
+### 1.6 关键代码
+
+位置：`src/BiShe.Infrastructure/EnrollmentService.cs`，方法 `ReviewAsync`。
 
 ```csharp
-var codes = await db.UserRoles
-    .Where(x => x.UserId == userId && x.User.IsActive)
-    .SelectMany(x => x.Role.RolePermissions)
-    .Select(x => x.Permission.Code)
-    .Distinct()
-    .ToListAsync(ct);
+var application = await LockApplicationAsync(applicationId, ct);
+if (application is null)
+{
+    return ServiceResult.Fail("报名记录不存在。");
+}
+
+// RBAC 只决定教师能否调用审核接口，这里继续校验数据范围。
+var assignment = await db.TopicTeachers.AsNoTracking()
+    .SingleOrDefaultAsync(x =>
+        x.TopicId == application.TopicId &&
+        x.TeacherId == reviewerId &&
+        x.AssignmentRole == TeacherAssignmentRole.Primary &&
+        x.InvitationStatus == InvitationStatus.Accepted, ct);
+if (assignment is null)
+{
+    return ServiceResult.Fail("您无权审核该课题的报名。");
+}
 ```
 
-关键点：
+唯一归属联动：
 
-- 使用 `Distinct()` 合并多个角色权限。
-- 同时检查 `User.IsActive`，停用账号不会获得权限。
-- 每次授权查询都读取数据库，角色授权修改后下一次请求生效。
-- Cookie 不保存角色名或权限集合，避免权限数据过期。
+```csharp
+application.Status = ApplicationStatus.Approved;
+application.ReviewedBy = reviewerId;
+application.ReviewedAt = now;
 
-### 3.4 新增角色不需要改代码
+var otherPending = await db.Applications
+    .Where(x =>
+        x.StudentId == application.StudentId &&
+        x.Id != application.Id &&
+        x.Status == ApplicationStatus.Pending)
+    .ToListAsync(ct);
 
-管理员可以：
+foreach (var other in otherPending)
+{
+    other.Status = ApplicationStatus.Invalidated;
+    other.StatusReason = "已被其他课题录取";
+}
+```
 
-1. 在“角色与授权”创建新角色。
-2. 勾选已有权限点。
-3. 在“用户管理”中把新角色分配给用户。
-4. 用户下一次请求自动获得权限。
+数据库最后防线：`src/BiShe.Infrastructure/AppDbContext.cs`。
 
-新增一个完全新的业务权限点仍需要在代码中新增受保护接口和权限码，但任何已有权限点都可以动态分配给任意角色。
+```csharp
+entity.HasIndex(x => x.StudentId)
+    .IsUnique()
+    .HasFilter(filteredIndex)
+    .HasDatabaseName("UX_Applications_OneApprovedPerStudent");
+```
+
+SQL Server 下生成带过滤条件的唯一索引：
+
+```sql
+CREATE UNIQUE INDEX UX_Applications_OneApprovedPerStudent
+ON Applications(StudentId)
+WHERE Status = 'Approved';
+```
+
+### 1.7 现场口述稿
+
+> 我们选择的核心功能性需求是 R5 唯一录取联动。教师审核通过一份报名后，当前报名变为已录取，同一学生的其他待审核报名会自动变为已失效。这个功能不仅修改一张表，还涉及课题归属、名额、学生专业、事务、行锁、数据库过滤唯一索引和审计日志，所以最能体现系统完整业务链路。
 
 ---
 
-## 4. 权限如何在接口上声明
+## 2. 可量化非功能需求：口令安全存储
 
-### 4.1 权限特性
+### 2.1 选择原因
 
-控制器方法使用：
+报名系统保存账号和身份信息，密码泄露会直接危及账号、审核、授权和审计日志安全。因此选择安全性中的“口令不可逆安全存储”作为本次答辩的非功能性需求。
+
+它非常重要，而且可以完全量化：
+
+- 使用固定算法和固定安全参数。
+- 数据库中不存在明文密码。
+- 同一密码每次生成的哈希不同。
+- 错误密码验证失败，正确密码验证成功。
+- 密码比较使用固定时间算法。
+
+### 2.2 需求定义
+
+> 编号：NFR-SEC-01
+>
+> 质量特性：安全性
+>
+> 需求：系统不得明文或可逆加密保存用户密码，必须使用带随机盐的慢哈希算法。
+
+量化判据：
+
+| 指标 | 量化目标 |
+|---|---|
+| 哈希算法 | `PBKDF2-SHA256` |
+| 迭代次数 | `120,000` 次 |
+| 随机盐长度 | `16` 字节，即 128 位 |
+| 派生密钥长度 | `32` 字节，即 256 位 |
+| 数据库明文密码数 | `0` |
+| 不符合规定格式的密码哈希 | `0` |
+| 同一密码连续哈希两次 | 结果必须不同 |
+| 正确密码验证 | 必须返回 `true` |
+| 错误密码验证 | 必须返回 `false` |
+| 哈希比较方式 | `FixedTimeEquals` 固定时间比较 |
+
+### 2.3 实现代码
+
+文件：`src/BiShe.Infrastructure/PasswordHasher.cs`。
+
+```csharp
+private const int Iterations = 120_000;
+private const int SaltSize = 16;
+private const int KeySize = 32;
+
+public static string Hash(string password)
+{
+    var salt = RandomNumberGenerator.GetBytes(SaltSize);
+    var hash = Rfc2898DeriveBytes.Pbkdf2(
+        password,
+        salt,
+        Iterations,
+        HashAlgorithmName.SHA256,
+        KeySize);
+
+    return $"PBKDF2-SHA256${Iterations}$" +
+           $"{Convert.ToBase64String(salt)}$" +
+           $"{Convert.ToBase64String(hash)}";
+}
+```
+
+验证代码：
+
+```csharp
+var actual = Rfc2898DeriveBytes.Pbkdf2(
+    password,
+    salt,
+    iterations,
+    HashAlgorithmName.SHA256,
+    expected.Length);
+
+return CryptographicOperations.FixedTimeEquals(actual, expected);
+```
+
+存储格式：
+
+```text
+PBKDF2-SHA256$120000$Base64随机盐$Base64DerivedKey
+```
+
+每次调用 `Hash` 都使用 `RandomNumberGenerator.GetBytes(16)` 生成新的随机盐，因此相同密码不会得到相同哈希。
+
+### 2.4 如何检测
+
+#### 步骤 1：核对算法与安全参数
+
+打开 `PasswordHasher.cs`，检查：
+
+```text
+算法：PBKDF2-SHA256
+迭代：120,000
+盐：16 字节随机数
+密钥：32 字节
+比较：CryptographicOperations.FixedTimeEquals
+```
+
+#### 步骤 2：检查数据库中密码格式
+
+在 SQL Server 执行：
+
+```sql
+SELECT COUNT(*) AS InvalidHashCount
+FROM Users
+WHERE PasswordHash NOT LIKE 'PBKDF2-SHA256$120000$%$%';
+```
+
+期望结果：
+
+```text
+InvalidHashCount = 0
+```
+
+检查是否存在明显明文密码：
+
+```sql
+SELECT COUNT(*) AS PlainTextCount
+FROM Users
+WHERE PasswordHash IN ('Admin@123', 'Teacher@123', 'Student@123');
+```
+
+期望结果：
+
+```text
+PlainTextCount = 0
+```
+
+演示账号初始密码公开写在 README 中用于验收，但数据库只保存它们的 PBKDF2 哈希，不保存明文。
+
+#### 步骤 3：执行哈希与验证测试
+
+```csharp
+var first = PasswordHasher.Hash("Test@123");
+var second = PasswordHasher.Hash("Test@123");
+
+Assert.NotEqual(first, second);
+Assert.True(PasswordHasher.Verify("Test@123", first));
+Assert.False(PasswordHasher.Verify("Wrong@123", first));
+Assert.False(PasswordHasher.Verify("Test@123", "not-a-valid-hash"));
+```
+
+判据：
+
+```text
+相同密码生成不同哈希：通过
+正确密码验证：true
+错误密码验证：false
+非法哈希格式：返回 false，不抛异常
+```
+
+#### 步骤 4：检查改密流程
+
+在“修改密码”页面修改一次密码，再执行格式查询。新密码仍必须以 `PBKDF2-SHA256$120000$` 开头。
+
+### 2.5 现场回答模板
+
+> 我们选择的非功能性需求是口令安全存储。量化指标是：使用 PBKDF2-SHA256、120000 次迭代、16 字节随机盐、32 字节密钥，数据库明文密码数为 0，不符合格式的哈希数为 0，同一密码两次哈希结果不同，并使用 FixedTimeEquals 固定时间比较。检测时先检查代码常量，再用 SQL 查询所有 Users.PasswordHash 是否符合规定格式，最后执行相同密码双哈希、正确密码验证和错误密码验证四项测试。
+
+---
+
+## 3. 设计规范：统一设计令牌与状态反馈规范
+
+### 3.1 规范名称与目标
+
+> 规范编号：UI-SPEC-01
+>
+> 规范名称：统一设计令牌与状态反馈规范
+
+目标：
+
+1. 全站颜色、字体、圆角和侧栏宽度使用统一令牌；组件内部沿用固定间距规则，避免页面中随意写颜色和尺寸。
+2. 页面布局使用 CSS Grid 和 Flex，`table` 只用于展示数据。
+3. 列表统一采用“搜索或筛选、数据区、分页或空态”的结构。
+4. 表单输入、失焦和提交时都能得到即时校验提示，同时保留服务端校验作为安全边界。
+5. 状态文字、状态颜色、时间格式和空态使用统一实现。
+6. 桌面端和移动端保持一致，页面本身不产生横向滚动。
+
+规范清单：
+
+| 编号 | 规范条款 | 代码位置 |
+|---|---|---|
+| UI-01 | 全站使用同一组 CSS 变量 | `site.css :root` |
+| UI-02 | 页面布局使用 Grid/Flex，表格只展示数据 | `site.css .app-shell`、`.table-wrap` |
+| UI-03 | 表单采用统一两列网格和移动端单列布局 | `site.css .form-grid`、`_TopicForm.cshtml` |
+| UI-04 | 客户端即时校验并阻止非法提交 | `site.js validationFields/validateForm` |
+| UI-05 | 状态文案和颜色由 `AppUi` 统一映射 | `AppUi.cs` |
+| UI-06 | 无数据时显示统一空态，而不是空表格 | `_EmptyState.cshtml` |
+| UI-07 | 920px 以下侧栏变为抽屉，680px 以下表单变单列 | `site.css` 响应式规则 |
+| UI-08 | 尊重减少动态效果偏好 | `site.css prefers-reduced-motion` |
+
+### 3.2 代码片段一：全站设计令牌
+
+文件：`src/BiShe.Web/wwwroot/css/site.css`
+
+```css
+:root {
+  --bg: #f2f5f3;
+  --surface: #ffffff;
+  --surface-soft: #f7f9f8;
+  --sidebar: #143430;
+  --ink: #172420;
+  --muted: #6c7b76;
+  --line: #dde5e1;
+  --accent: #117a68;
+  --danger: #ad4949;
+  --radius: 8px;
+  --sidebar-width: 238px;
+  --font: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", sans-serif;
+}
+```
+
+说明：颜色、圆角、侧栏宽度和字体在一个位置定义，页面和组件只引用变量，因此全站视觉保持一致。
+
+### 3.3 代码片段二：Grid 页面布局与数据表格隔离
+
+文件：`src/BiShe.Web/wwwroot/css/site.css`
+
+```css
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+table.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+```
+
+说明：页面骨架使用 Grid，不使用 `table` 做布局；`table.data-table` 只负责展示数据，宽表格在 `table-wrap` 内部滚动，不撑破页面。
+
+### 3.4 代码片段三：统一表单网格和即时校验
+
+表单结构位于 `src/BiShe.Web/Views/Topics/_TopicForm.cshtml`：
+
+```html
+<div class="form-grid">
+  <div class="field span-2">
+    <label asp-for="Title" class="required"></label>
+    <input asp-for="Title" />
+    <span asp-validation-for="Title" class="field-error"></span>
+  </div>
+  <div class="field">
+    <label asp-for="Capacity" class="required"></label>
+    <input asp-for="Capacity" type="number" min="1" max="100" step="1" />
+    <span asp-validation-for="Capacity" class="field-error"></span>
+  </div>
+</div>
+```
+
+客户端即时校验位于 `src/BiShe.Web/wwwroot/js/site.js`：
+
+```javascript
+const validateForm = (form) => {
+  let valid = true;
+  let firstInvalid = null;
+  validationFields(form).forEach((field) => {
+    field.dataset.validationTouched = "1";
+    if (!validateField(field)) {
+      valid = false;
+      firstInvalid ||= field;
+    }
+  });
+  firstInvalid?.focus();
+  return valid;
+};
+
+document.addEventListener("submit", (event) => {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement)) return;
+  if (!validateForm(form)) {
+    event.preventDefault();
+    return;
+  }
+});
+```
+
+说明：客户端读取 ASP.NET Core DataAnnotations 输出的 `data-val-*` 规则和 HTML5 约束，用户失焦、输入和提交时都会得到反馈；服务端 `ModelState` 与业务校验仍是最终安全边界。
+
+### 3.5 代码片段四：统一状态文案和语义颜色
+
+文件：`src/BiShe.Web/AppUi.cs`
+
+```csharp
+public static string ApplicationStatusText(ApplicationStatus status) => status switch
+{
+    ApplicationStatus.Pending => "待审核",
+    ApplicationStatus.Approved => "已录取",
+    ApplicationStatus.Rejected => "未通过",
+    ApplicationStatus.Withdrawn => "已撤回",
+    ApplicationStatus.Invalidated => "已失效",
+    ApplicationStatus.Exited => "已退出",
+    _ => "-"
+};
+
+public static string ApplicationStatusClass(ApplicationStatus status) => status switch
+{
+    ApplicationStatus.Pending => "status-pending",
+    ApplicationStatus.Approved => "status-approved",
+    ApplicationStatus.Rejected => "status-rejected",
+    ApplicationStatus.Withdrawn => "status-muted",
+    ApplicationStatus.Invalidated => "status-invalid",
+    ApplicationStatus.Exited => "status-exited",
+    _ => "status-muted"
+};
+```
+
+对应样式位于 `site.css` 的 `.status-pending`、`.status-approved`、`.status-rejected` 等类。状态文案和颜色集中映射，避免不同页面出现同一状态不同文案或不同颜色。
+
+### 3.6 代码片段五：统一空态
+
+文件：`src/BiShe.Web/Views/Shared/_EmptyState.cshtml`
+
+```html
+@model string
+<div class="empty-state">
+    <div class="empty-icon">
+        <svg class="icon"><use href="/icons.svg#inbox"></use></svg>
+    </div>
+    <h3>@Model</h3>
+    <p>当前条件下没有可显示的记录，调整筛选条件后再试。</p>
+</div>
+```
+
+说明：课题库、用户管理、报名审核、操作日志等列表在没有数据时调用同一空态组件，不展示空表格，并给出调整筛选条件的提示。
+
+### 3.7 代码片段六：响应式和移动端规范
+
+文件：`src/BiShe.Web/wwwroot/css/site.css`
+
+```css
+@media (max-width: 920px) {
+  .app-shell {
+    display: block;
+  }
+
+  .sidebar {
+    transform: translateX(-100%);
+  }
+
+  body.nav-open .sidebar {
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 680px) {
+  .metric-grid,
+  .split-grid,
+  .form-grid,
+  .detail-side,
+  .permission-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
+```
+
+说明：920px 以下侧栏变成抽屉导航，680px 以下表单与统计区变为单列，同时尊重系统的“减少动态效果”设置。
+
+### 3.8 现场回答模板
+
+> 我们最得意的设计规范是“统一设计令牌与状态反馈规范”。全站颜色、字体、圆角和侧栏宽度来自同一个 CSS 变量文件，组件使用统一间距规则；页面用 Grid/Flex 布局，表格只展示数据；列表统一有筛选、分页和空态；表单有即时校验和提交拦截；状态文案和颜色由 AppUi 统一映射；移动端采用抽屉导航和单列布局，并支持减少动态效果偏好。
+
+---
+
+## 4. 数据库设计与 E-R 图
+
+### 4.1 E-R 图
+
+![数据库 E-R 图](diagrams/database-er-diagram.svg)
+
+SVG 文件：`docs/diagrams/database-er-diagram.svg`
+
+关系概览：
+
+```mermaid
+erDiagram
+    USERS ||--o{ USER_ROLES : has
+    ROLES ||--o{ USER_ROLES : contains
+    ROLES ||--o{ ROLE_PERMISSIONS : grants
+    PERMISSIONS ||--o{ ROLE_PERMISSIONS : assigned
+    BATCHES ||--o{ TOPICS : contains
+    TOPICS ||--o{ TOPIC_TEACHERS : has
+    USERS ||--o{ TOPIC_TEACHERS : teacher
+    TOPICS ||--o{ APPLICATIONS : receives
+    USERS ||--o{ APPLICATIONS : student
+    USERS |o--o{ APPLICATIONS : reviewer_and_exit_operator
+    USERS |o--o{ AUDIT_LOGS : operates
+```
+
+### 4.2 数据表清单
+
+| 表名 | 用途 | 主键 | 主要外键或约束 |
+|---|---|---|---|
+| `Users` | 用户账号、姓名、专业、密码哈希、启停状态 | `Id` | `Account` 唯一 |
+| `Roles` | 角色名称、编码、说明 | `Id` | `Code` 唯一 |
+| `Permissions` | 权限码、名称、分组 | `Id` | `Code` 唯一 |
+| `UserRoles` | 用户与角色多对多关联 | `(UserId, RoleId)` | 两个外键 |
+| `RolePermissions` | 角色与权限多对多关联 | `(RoleId, PermissionId)` | 两个外键 |
+| `Batches` | 学年批次、报名时间、审核时间、志愿上限 | `Id` | `AcademicYear` 唯一 |
+| `Topics` | 课题、名额、面向专业、状态 | `Id` | `BatchId` 外键；`(BatchId, Status)` 索引 |
+| `TopicTeachers` | 课题与指导教师关系 | `Id` | `(TopicId, TeacherId)` 唯一 |
+| `Applications` | 学生报名、审核、退出状态与原因 | `Id` | `(TopicId, StudentId)` 唯一；学生 `Approved` 过滤唯一索引 |
+| `AuditLogs` | 操作人、动作、对象、详情、IP、时间 | `Id` | `UserId` 可空外键，删除用户时置空 |
+
+### 4.3 核心关系和基数
+
+```text
+AppUser N : N Role
+Role N : N Permission
+Batch 1 : N Topic
+Topic 1 : N TopicTeacher
+AppUser（教师）1 : N TopicTeacher
+Topic 1 : N Application
+AppUser（学生）1 : N Application
+AppUser（审核人）0..1 : N Application
+AppUser（退出办理人）0..1 : N Application
+AppUser（操作人）0..1 : N AuditLog
+```
+
+当前版本每个课题只保留一名有效指导教师，有效关系的判断条件为：
+
+```csharp
+x.AssignmentRole == TeacherAssignmentRole.Primary &&
+x.InvitationStatus == InvitationStatus.Accepted
+```
+
+### 4.4 关键数据库约束
+
+位置：`src/BiShe.Infrastructure/AppDbContext.cs`。
+
+```csharp
+entity.HasIndex(x => x.Account).IsUnique();
+entity.HasIndex(x => x.Code).IsUnique();
+entity.HasIndex(x => x.AcademicYear).IsUnique();
+entity.HasIndex(x => new { x.TopicId, x.TeacherId }).IsUnique();
+entity.HasIndex(x => new { x.TopicId, x.StudentId }).IsUnique();
+```
+
+唯一归属过滤索引：
+
+```csharp
+entity.HasIndex(x => x.StudentId)
+    .IsUnique()
+    .HasFilter(filteredIndex)
+    .HasDatabaseName("UX_Applications_OneApprovedPerStudent");
+```
+
+这条索引只限制 `Status = 'Approved'` 的记录，因此学生可以保留多条撤回、未通过、失效或退出历史，但最多只有一条有效录取。
+
+### 4.5 打开数据库并展示
+
+在 SSMS 或 Visual Studio SQL Server 对象资源管理器中连接项目使用的 SQL Server 实例，数据库名称为：
+
+```text
+BiSheEnrollment
+```
+
+展开 `Tables` 后可以直接看到 10 张表。展示约束时可以执行：
+
+```sql
+USE [BiSheEnrollment];
+
+SELECT TABLE_NAME
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_TYPE = 'BASE TABLE'
+ORDER BY TABLE_NAME;
+```
+
+查看关键索引：
+
+```sql
+SELECT
+    t.name AS TableName,
+    i.name AS IndexName,
+    i.is_unique,
+    i.filter_definition
+FROM sys.indexes i
+JOIN sys.tables t ON t.object_id = i.object_id
+WHERE i.name IS NOT NULL
+ORDER BY t.name, i.name;
+```
+
+如果数据库尚未建立，依次执行：
+
+```text
+scripts/00_create_database.sql
+scripts/01_schema.sql
+scripts/02_seed.sql
+```
+
+### 4.6 数据库设计问答准备
+
+问：为什么使用 `UserRoles` 和 `RolePermissions` 两张关联表？
+
+答：用户与角色、角色与权限都是多对多关系。使用关联表符合 RBAC0，也避免在用户表或角色表中存储重复权限字符串。
+
+问：为什么用过滤唯一索引保证唯一录取？
+
+答：应用层先做业务判断，但并发情况下两个事务可能同时通过应用层检查。过滤唯一索引是数据库最后防线，只允许每名学生存在一条 `Approved` 记录。
+
+问：为什么数据库不保存 `ApprovedCount` 字段？
+
+答：名额使用情况由 `Applications.Status = Approved` 实时统计。避免缓存字段与真实报名状态不一致，也减少并发更新同一计数字段的风险。
+
+问：为什么 `AuditLogs.EntityId` 不设置外键？
+
+答：审计日志可以记录课题、报名、角色、批次、用户等不同类型对象，是逻辑引用。使用 `EntityType + EntityId` 可以在对象变化后仍保留历史日志。
+
+问：为什么审核人和退出办理人可以为空？
+
+答：待审核报名尚未产生审核人，未退出记录也没有退出办理人。因此 `ReviewedBy` 和 `ExitedBy` 使用可空外键；已经写入的审核记录和退出记录保留经办人信息。
+
+问：当前是否达到第三范式？
+
+答：主要业务表按实体拆分，非主属性依赖主键；多对多关系独立成表；名额使用情况是派生数据，不重复存储。`UserRoles` 和 `RolePermissions` 只有复合主键和外键，不存在非键属性传递依赖。
+
+---
+
+## 5. 认证与授权代码
+
+### 5.1 认证与授权服务的注册位置
+
+#### 认证注册
+
+位置：`src/BiShe.Web/Program.cs`。
+
+```csharp
+builder.Services
+    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/Account/Login";
+        options.AccessDeniedPath = "/Account/AccessDenied";
+        options.Cookie.Name = "BiShe.Auth";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.SlidingExpiration = true;
+    });
+```
+
+这里注册的是 Cookie 认证方案和 `CookieAuthenticationHandler`。
+
+#### 授权注册
+
+位置：`src/BiShe.Web/Program.cs`。
+
+```csharp
+builder.Services.AddAuthorization();
+builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
+builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddBiSheServices();
+```
+
+三条注册的含义：
+
+| 注册代码 | 生命周期 | 作用 |
+|---|---|---|
+| `AddAuthorization()` | 框架内置 | 注册 ASP.NET Core 授权服务 |
+| `AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>()` | Singleton | 根据 `Permission:xxx` 动态生成策略 |
+| `AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>()` | Scoped | 每个请求创建处理器，查询当前用户权限 |
+
+为什么处理器是 Scoped：
+
+```text
+PermissionAuthorizationHandler
+  -> IAccountService
+  -> AccountService
+  -> AppDbContext
+```
+
+`AppDbContext` 是请求级服务，因此权限处理器也必须是 Scoped，避免跨请求复用数据库上下文。
+
+#### 业务服务注册
+
+位置：`src/BiShe.Infrastructure/DependencyInjection.cs`。
+
+```csharp
+services.AddScoped<IAccountService, AccountService>();
+services.AddScoped<IBatchService, BatchService>();
+services.AddScoped<ITopicService, TopicService>();
+services.AddScoped<IEnrollmentService, EnrollmentService>();
+services.AddScoped<IDashboardService, DashboardService>();
+services.AddScoped<IStatisticsService, StatisticsService>();
+services.AddScoped<IAuditService, AuditService>();
+```
+
+`IAccountService` 是认证和授权共用的关键服务：
+
+- 登录时用于 `ValidateLoginAsync`。
+- 授权时用于 `GetPermissionsAsync`。
+
+#### 中间件注册顺序
+
+位置：`src/BiShe.Web/Program.cs`。
+
+```csharp
+app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
+```
+
+顺序不能交换：先由 `UseAuthentication` 解析 Cookie 生成 `HttpContext.User`，再由 `UseAuthorization` 执行策略，最后才允许进入控制器。
+
+### 5.2 认证与授权服务的注入点
+
+#### 关键注入点一：权限处理器
+
+位置：`src/BiShe.Web/Authorization/PermissionAuthorization.cs`。
+
+```csharp
+public sealed class PermissionAuthorizationHandler(IAccountService accounts)
+    : AuthorizationHandler<PermissionRequirement>
+{
+    protected override async Task HandleRequirementAsync(
+        AuthorizationHandlerContext context,
+        PermissionRequirement requirement)
+    {
+        if (context.User.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+        var userIdValue = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(userIdValue, out var userId))
+        {
+            return;
+        }
+
+        var permissions = await accounts.GetPermissionsAsync(userId);
+        if (permissions.Contains(requirement.Code))
+        {
+            context.Succeed(requirement);
+        }
+    }
+}
+```
+
+这里的 `PermissionAuthorizationHandler(IAccountService accounts)` 是授权链路最关键的注入点。`accounts` 不是手动 `new` 出来的，而是 ASP.NET Core 授权中间件从 DI 容器解析处理器时注入的。
+
+完整解析链：
+
+```text
+AuthorizationMiddleware
+  -> DI 容器解析 IAuthorizationHandler
+  -> 创建 PermissionAuthorizationHandler
+  -> 构造函数注入 IAccountService
+  -> 映射到 AccountService
+  -> 构造函数注入 AppDbContext
+  -> GetPermissionsAsync 查询用户权限
+```
+
+#### 关键注入点二：动态策略提供器
+
+```csharp
+public sealed class PermissionPolicyProvider(
+    IOptions<AuthorizationOptions> options)
+    : IAuthorizationPolicyProvider
+```
+
+`IOptions<AuthorizationOptions>` 由框架通过构造函数注入，用于读取默认授权选项。
+
+#### 关键注入点三：登录控制器
+
+位置：`src/BiShe.Web/Controllers/AccountController.cs`。
+
+```csharp
+public sealed class AccountController(
+    IAccountService accounts,
+    IAuditService audit) : AppController
+```
+
+登录时注入 `IAccountService`，调用：
+
+```csharp
+var user = await accounts.ValidateLoginAsync(
+    model.Account,
+    model.Password,
+    ct);
+```
+
+验证成功后写入身份 Claims 并签发 Cookie：
+
+```csharp
+var claims = new List<Claim>
+{
+    new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+    new(ClaimTypes.Name, user.Name),
+    new("account", user.Account),
+    new("major", user.Major ?? string.Empty)
+};
+
+var principal = new ClaimsPrincipal(
+    new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
+
+await HttpContext.SignInAsync(
+    CookieAuthenticationDefaults.AuthenticationScheme,
+    principal);
+```
+
+这里只把身份信息写入 Cookie，不把角色和权限写入 Cookie。
+
+#### 关键注入点四：业务控制器
+
+例如 `src/BiShe.Web/Controllers/ApplicationsController.cs`：
+
+```csharp
+public sealed class ApplicationsController(
+    IEnrollmentService enrollments) : AppController
+```
+
+控制器构造函数注入应用层接口，运行时由 DI 映射到 `EnrollmentService`。
+
+#### 关键注入点五：Razor 视图
+
+位置：`src/BiShe.Web/Views/Shared/_Layout.cshtml`、`src/BiShe.Web/Views/Topics/Index.cshtml`。
+
+```cshtml
+@inject IAccountService AccountService
+```
+
+视图使用它查询当前用户权限并决定是否显示菜单或按钮。这属于界面体验层，不能代替服务端授权。
+
+### 5.3 什么是认证与授权服务的注入点
+
+注入点是指“使用方声明自己需要某个服务，并由依赖注入容器在创建对象时把实现传进来”的位置。
+
+在本项目中：
+
+```text
+注册：Program.cs / DependencyInjection.cs
+  告诉 DI 容器“接口对应哪个实现”
+
+注入点：构造函数参数 / @inject
+  对象声明“我需要哪个服务”
+
+解析：运行时由 DI 创建对象并传入依赖
+  不需要在业务代码中 new AppDbContext 或 new AccountService
+```
+
+因此应区分：
+
+| 概念 | 本项目位置 | 作用 |
+|---|---|---|
+| 服务注册 | `Program.cs`、`DependencyInjection.cs` | 配置接口和实现的映射及生命周期 |
+| 构造函数注入点 | `PermissionAuthorizationHandler(IAccountService accounts)` 等 | 运行时获得服务实例 |
+| Razor 视图注入点 | `@inject IAccountService AccountService` | 视图中获取权限数据 |
+| 认证中间件执行点 | `app.UseAuthentication()` | 解析 Cookie，生成当前用户 |
+| 授权中间件执行点 | `app.UseAuthorization()` | 执行策略并调用权限处理器 |
+
+### 5.4 权限如何在接口上声明
+
+控制器方法通过自定义特性声明权限：
 
 ```csharp
 [RequirePermission(PermissionCodes.ApplicationsReview)]
-public async Task<IActionResult> ReviewQueue(...)
+public async Task<IActionResult> ReviewQueue(
+    string? status,
+    string? keyword,
+    int page = 1,
+    CancellationToken ct = default)
 ```
 
 `PermissionCodes.ApplicationsReview` 的值是：
@@ -234,519 +955,236 @@ public async Task<IActionResult> ReviewQueue(...)
 Applications.Review
 ```
 
-`RequirePermissionAttribute` 构造函数设置：
+`RequirePermissionAttribute` 将权限码转换成策略名：
 
 ```csharp
-Code = code;
-Policy = "Permission:" + code;
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
+public sealed class RequirePermissionAttribute : AuthorizeAttribute
+{
+    public RequirePermissionAttribute(string code)
+    {
+        Code = code;
+        Policy = $"{PermissionPolicyProvider.Prefix}{code}";
+    }
+
+    public string Code { get; }
+}
 ```
 
-因此上面的声明等价于：
+实际策略名：
 
-```csharp
-[Authorize(Policy = "Permission:Applications.Review")]
+```text
+Permission:Applications.Review
 ```
 
-其他接口示例：
-
-```csharp
-[RequirePermission(PermissionCodes.UsersManage)]        // 用户管理
-[RequirePermission(PermissionCodes.TopicsCreate)]       // 发布课题
-[RequirePermission(PermissionCodes.ApplicationsSubmit)] // 学生提交报名
-[RequirePermission(PermissionCodes.ApplicationsExit)]   // 教师办理退出
-```
-
-### 4.2 为什么不能只隐藏菜单
-
-页面菜单也根据权限集合显示，但它只负责用户体验。
-
-如果学生手工访问 `/Admin/Users` 或伪造 POST 请求，服务端仍会执行授权策略并拒绝。界面隐藏不能代替服务端授权。
-
----
-
-## 5. 请求如何被拦截
-
-### 5.1 服务注册
-
-在 `Program.cs` 中注册：
-
-```csharp
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(...);
-
-builder.Services.AddAuthorization();
-builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
-builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
-```
-
-### 5.2 中间件顺序
-
-```csharp
-app.UseRouting();
-app.UseAuthentication();
-app.UseAuthorization();
-```
-
-处理过程：
+### 5.5 请求如何被拦截
 
 1. `UseAuthentication` 解析 `BiShe.Auth` Cookie，生成 `HttpContext.User`。
 2. 路由匹配到控制器方法，读取 `[RequirePermission]` 元数据。
-3. `UseAuthorization` 调用 `PermissionPolicyProvider` 生成策略。
-4. 授权服务调用 `PermissionAuthorizationHandler`。
-5. 全部要求满足后，才调用控制器方法。
+3. `UseAuthorization` 请求 `PermissionPolicyProvider` 生成策略。
+4. 策略包含“必须已登录”和 `PermissionRequirement(code)` 两个要求。
+5. 授权服务调用 `PermissionAuthorizationHandler`。
+6. 处理器读取 `ClaimTypes.NameIdentifier`，调用 `IAccountService.GetPermissionsAsync`。
+7. 查询数据库链路：
 
-### 5.3 策略内容
-
-`PermissionPolicyProvider` 生成：
-
-```csharp
-new AuthorizationPolicyBuilder()
-    .RequireAuthenticatedUser()
-    .AddRequirements(new PermissionRequirement(code))
-    .Build();
+```text
+UserRoles
+  -> RolePermissions
+  -> Permissions
+  -> Distinct 权限码集合
 ```
 
-策略包含两个要求：
+8. 权限集合包含接口要求的权限码时调用 `context.Succeed(requirement)`，请求进入控制器。
 
-1. 必须已经登录。
-2. 必须具备指定权限码。
+### 5.6 权限通过时的代码链路
 
-### 5.4 权限处理器
-
-`PermissionAuthorizationHandler` 的核心代码：
-
-```csharp
-if (context.User.Identity?.IsAuthenticated != true)
-{
-    return;
-}
-
-var userIdValue = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
-if (!Guid.TryParse(userIdValue, out var userId))
-{
-    return;
-}
-
-var permissions = await accounts.GetPermissionsAsync(userId);
-
-if (permissions.Contains(requirement.Code))
-{
-    context.Succeed(requirement);
-}
-```
-
-没有权限时不调用 `Fail()`，而是直接返回。由于没有任何处理器调用 `Succeed()`，该 `PermissionRequirement` 仍然未满足，整条策略不通过。
-
----
-
-## 6. 权限通过的完整代码链路
-
-以教师查看报名审核列表为例：
+以教师访问 `/Applications/ReviewQueue` 为例：
 
 ```text
 GET /Applications/ReviewQueue
-  → Cookie 认证解析用户
-  → 发现 RequirePermission("Applications.Review")
-  → PermissionPolicyProvider 生成策略
-  → PermissionAuthorizationHandler 解析用户 ID
-  → IAccountService.GetPermissionsAsync(userId)
-  → 查询 UserRoles → RolePermissions → Permissions
-  → 权限集合包含 Applications.Review
-  → context.Succeed(requirement)
-  → 授权通过
-  → ApplicationsController.ReviewQueue 执行
-  → IEnrollmentService.GetReviewQueueAsync
-  → 只查询当前教师参与课题的报名
-  → 返回页面
+  -> UseAuthentication 解析 Cookie
+  -> 读取 RequirePermission("Applications.Review")
+  -> PermissionPolicyProvider 生成 Permission:Applications.Review
+  -> PermissionAuthorizationHandler
+  -> AccountService.GetPermissionsAsync(userId)
+  -> 查询 UserRoles、RolePermissions、Permissions
+  -> 权限集合包含 Applications.Review
+  -> context.Succeed(requirement)
+  -> 授权通过
+  -> ApplicationsController.ReviewQueue 执行
+  -> EnrollmentService.GetReviewQueueAsync
+  -> 只返回当前教师有效指导课题下的报名
 ```
 
-这里实际上有两层控制：
+两层控制：
 
 ```text
 第一层 RBAC：是否拥有 Applications.Review 权限
-第二层数据范围：该报名是否属于当前教师负责的课题
+第二层数据范围：报名是否属于当前教师负责的课题
 ```
 
-服务层还会过滤：
+### 5.7 权限不通过时的三条代码链路
 
-```csharp
-x.Topic.Teachers.Any(t =>
-    t.TeacherId == teacherId &&
-    t.AssignmentRole == TeacherAssignmentRole.Primary &&
-    t.InvitationStatus == InvitationStatus.Accepted)
-```
-
-所以即使教师拥有审核权限，也看不到其他教师课题的报名。
-
----
-
-## 7. 权限不通过的三条代码链路
-
-### 7.1 没有登录
+#### 场景一：没有登录
 
 ```text
 请求受保护接口
-  → 没有有效 Cookie
-  → RequireAuthenticatedUser 不满足
-  → AuthorizationResult 为 Challenged
-  → CookieAuthenticationHandler 执行 Challenge
-  → 302 跳转 /Account/Login?ReturnUrl=原地址
+  -> 没有有效 Cookie
+  -> RequireAuthenticatedUser 不满足
+  -> Challenge
+  -> 跳转 /Account/Login?ReturnUrl=原地址
 ```
 
-### 7.2 已登录但没有接口权限
-
-例如教师访问 `/Admin/Users`：
+#### 场景二：已登录但没有权限
 
 ```text
 Cookie 有效
-  → RequirePermission("Users.Manage")
-  → 查询权限集合
-  → 不包含 Users.Manage
-  → 没有调用 context.Succeed
-  → AuthorizationResult 为 Forbidden
-  → CookieAuthenticationHandler 执行 Forbid
-  → 302 跳转 /Account/AccessDenied
-  → AdminController.Users 不会执行
+  -> 查询权限集合
+  -> 不包含接口要求的权限码
+  -> 处理器不调用 context.Succeed
+  -> PermissionRequirement 保持未满足
+  -> Forbid
+  -> 跳转 /Account/AccessDenied
+  -> 控制器方法不执行
 ```
 
-### 7.3 有接口权限，但没有课题数据范围
+处理器没有调用 `context.Fail()`，而是直接返回。因为没有任何处理器调用 `context.Succeed()`，该要求仍然未满足，最终结果为 `Forbidden`。
 
-例如教师 `t1003` 有 `Applications.Review`，但试图审核其他教师的报名：
+#### 场景三：有接口权限，但没有课题数据范围
 
 ```text
 RBAC 授权通过
-  → ApplicationsController.Review 执行
-  → EnrollmentService.ReviewAsync
-  → 查询当前教师是否是该课题的 Primary + Accepted 教师
-  → 没有找到关系
-  → return ServiceResult.Fail("您无权审核该课题的报名。")
-  → 控制器 Flash(result) 写入 TempData
-  → 重定向回审核列表
-  → 页面显示错误 Toast
+  -> 控制器方法执行
+  -> EnrollmentService.ReviewAsync
+  -> 查询 TopicTeachers 是否为该课题的 Primary + Accepted 教师
+  -> 未找到关系
+  -> return ServiceResult.Fail("您无权审核该课题的报名。")
+  -> 控制器写入错误提示并重定向
 ```
 
-这条链路不是 403，因为接口权限已经通过，失败发生在业务层的数据权限校验。
+这条链路不是 403，因为教师拥有审核接口权限，失败发生在业务层的数据范围校验。
+
+### 5.8 现场回答模板
+
+问：认证与授权服务的注册位置是哪里？
+
+> 认证注册在 `Program.cs` 的 `AddAuthentication().AddCookie(...)`；授权注册在同一文件的 `AddAuthorization()`、`AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>()` 和 `AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>()`。业务服务如 `IAccountService` 注册在 `DependencyInjection.cs`，数据库上下文注册在 `Program.cs` 的 `AddDbContext`。
+
+问：认证与授权服务的注入点是哪里？
+
+> 授权链路的注入点是 `PermissionAuthorizationHandler(IAccountService accounts)`。框架解析处理器时注入 Scoped 的 `IAccountService`，再由 `AccountService(AppDbContext db)` 注入数据库上下文。登录链路的注入点是 `AccountController(IAccountService accounts, IAuditService audit)`。视图里也有 `@inject IAccountService`，但只用于显示菜单。
+
+问：什么是注入点？
+
+> 注入点是对象通过构造函数参数或 `@inject` 声明依赖的位置，由 DI 容器在运行时创建并传入实例。注册是告诉容器“接口对应哪个实现”，注入点则是使用方声明“我需要哪个服务”。
 
 ---
 
-## 8. 核心代码解释与设计取舍
+## 6. 第三方组件、许可证与履行方式
 
-### 8.1 登录与密码
+### 6.1 主要第三方组件
 
-代码位置：
+| 组件 | 来源 | 版本或提交号 | 许可证 | 用途 |
+|---|---|---|---|---|
+| .NET / ASP.NET Core | `https://github.com/dotnet/aspnetcore` | 目标框架 `net9.0`；SDK `9.0.200` | MIT | Web 运行时、MVC、Cookie 认证、授权框架 |
+| Entity Framework Core | `https://github.com/dotnet/efcore` | `9.0.2`；提交 `7bb42e8dd6df45b8570b7cb7ccdcfd5fb6460b0e` | MIT | ORM、实体映射和查询 |
+| EF Core SQL Server Provider | `https://github.com/dotnet/efcore` | `9.0.2`；提交 `7bb42e8dd6df45b8570b7cb7ccdcfd5fb6460b0e` | MIT | SQL Server 访问、事务和过滤索引 |
+| EF Core SQLite Provider | `https://github.com/dotnet/efcore` | `9.0.2` | MIT | 无 SQL Server 时的本地演示开关 |
+| Microsoft.Data.SqlClient | `https://github.com/dotnet/sqlclient` | `5.1.6` | MIT | SQL Server 协议驱动 |
+| SQLitePCLRaw | `https://github.com/ericsink/SQLitePCL.raw` | `2.1.10` | Apache-2.0 | SQLite 本地运行时封装 |
+| SQLite | `https://www.sqlite.org` | 由 SQLitePCLRaw 捆绑 | Public Domain | SQLite 数据库引擎 |
+| Lucide | `https://lucide.dev` | 本地 SVG 图标子集 | ISC | 界面图标 |
 
-- `AccountController.Login`
-- `PasswordHasher`
+项目没有复制网络上的完整系统，没有使用 GPL 或 AGPL 组件。
 
-流程：
+`Microsoft.Data.SqlClient` 的传递依赖还包括 `Azure.Identity`、`Microsoft.Identity.Client` 和若干 `Microsoft.Extensions.*`、`System.*` 包。它们均由官方 NuGet 包还原，主体使用 MIT 许可证；版本由 NuGet 包依赖关系锁定。
 
-1. 根据账号查询启用用户。
-2. 使用 PBKDF2 验证密码。
-3. 写入 Cookie Claims：用户 ID、姓名、账号、专业。
-4. Cookie 使用 HttpOnly、SameSite=Lax、8 小时滑动过期。
+### 6.2 已履行的许可证义务
 
-取舍：
+1. 在 `README.md` 列出组件、版本、许可证和用途，在 `docs/THIRD_PARTY_NOTICES.md` 补充来源地址、版本、许可证和用途。
+2. 在项目文件中锁定 NuGet 包版本，例如 `BiShe.Infrastructure.csproj`。
+3. 使用官方 NuGet 源还原，不删除包中的版权和许可证元数据。
+4. 没有把第三方源码伪装成自研代码，也没有删除版权声明。
+5. Lucide 的完整 ISC 许可证文本随源码保存。
+6. 没有引入 GPL、AGPL 等具有强传染性的依赖。
 
-- 没有把角色和权限写进 Cookie，确保权限修改后立即生效。
-- 每次请求都会查询一次权限，增加一次数据库查询，但安全性和实时性更高。
-- 当前规模下角色权限查询成本可接受；如果用户量很大，可以加短时间缓存并在授权变更时主动清理。
+### 6.3 展示履行最好的例子：Entity Framework Core 9.0.2
 
-### 8.2 报名提交
+#### 证据一：项目文件锁定准确版本
 
-代码位置：`EnrollmentService.SubmitAsync`
+位置：`src/BiShe.Infrastructure/BiShe.Infrastructure.csproj`。
 
-校验顺序：
-
-1. 个人陈述长度。
-2. 课题存在且状态为报名中。
-3. 批次开放且处于报名时间。
-4. 学生账号有效。
-5. 学生专业与课题面向专业匹配。
-6. 学生没有已录取或已退出记录。
-7. 没有重复报名同一课题。
-8. 当前有效志愿数小于批次上限。
-9. 课题审核通过人数小于名额。
-10. 写入报名和审计日志。
-
-并发处理：
-
-- 开启 `Serializable` 事务。
-- SQL Server 下使用 `UPDLOCK, ROWLOCK` 锁定课题行。
-- `Applications(TopicId, StudentId)` 唯一索引防止重复报名。
-
-取舍：
-
-- 页面先判断专业并隐藏按钮用于提升体验，但服务层必须重新判断，防止直接构造请求绕过页面。
-- 事务保证名额和报名状态一致；唯一索引作为数据库最后防线。
-
-### 8.3 审核通过与 R5 唯一归属
-
-代码位置：`EnrollmentService.ReviewAsync`
-
-通过时执行：
-
-1. 锁定报名记录。
-2. 确认审核教师是该课题的 `Primary + Accepted` 教师。
-3. 确认报名仍为待审核。
-4. 确认在审核开放期。
-5. 锁定课题记录。
-6. 确认学生专业仍然匹配。
-7. 统计已通过人数，确认没有超过名额。
-8. 确认该学生没有被其他课题录取。
-9. 当前报名改为 `Approved`。
-10. 该学生其他待审核报名改为 `Invalidated`，原因写为“已被其他课题录取”。
-11. 写入审计日志。
-
-三重保护：
-
-- 业务层事务：联动修改当前报名和其他待审核报名。
-- 数据库过滤唯一索引：
-
-```sql
-CREATE UNIQUE INDEX UX_Applications_OneApprovedPerStudent
-ON Applications(StudentId)
-WHERE Status = 'Approved';
+```xml
+<PackageReference Include="Microsoft.EntityFrameworkCore" Version="9.0.2" />
+<PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.2" />
+<PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.2" />
 ```
 
-- 异常处理：捕获 `DbUpdateException`，提示并发冲突并让用户刷新重试。
+#### 证据二：第三方清单写明来源、版本、许可证和用途
 
-如果两名教师并发通过同一学生的不同报名：
+位置：`docs/THIRD_PARTY_NOTICES.md`。
+
+```markdown
+| Entity Framework Core | https://github.com/dotnet/efcore | 9.0.2 | MIT | ORM |
+| EF Core SQL Server provider | https://github.com/dotnet/efcore | 9.0.2 | MIT | SQL Server access |
+| EF Core SQLite provider | https://github.com/dotnet/efcore | 9.0.2 | MIT | Optional local UI fallback only |
+```
+
+#### 证据三：官方 NuGet 包保留许可证和仓库元数据
+
+还原后的官方 `.nuspec` 中包含：
+
+```xml
+<requireLicenseAcceptance>true</requireLicenseAcceptance>
+<license type="expression">MIT</license>
+<licenseUrl>https://licenses.nuget.org/MIT</licenseUrl>
+<repository type="git"
+            url="https://github.com/dotnet/efcore"
+            commit="7bb42e8dd6df45b8570b7cb7ccdcfd5fb6460b0e" />
+```
+
+这说明项目使用的是官方 MIT 许可包，版本和源码提交号可以追溯。
+
+#### 证据四：没有复制第三方源码
+
+项目只通过 `PackageReference` 使用编译后的 NuGet 包，没有复制 EF Core 源码到仓库，也没有删除其版权和许可元数据。
+
+### 6.4 另一个可展示例子：Lucide 图标许可证
+
+图标路径位于 `src/BiShe.Web/wwwroot/icons.svg`，本地许可证全文位于：
 
 ```text
-两个事务都进入审核
-→ 事务与行锁减少冲突
-→ 即使都到达写入阶段，过滤唯一索引只允许一条 Approved
-→ 另一事务触发唯一索引异常并回滚
+src/BiShe.Web/wwwroot/licenses/lucide-LICENSE.txt
 ```
 
-这种设计不依赖页面操作顺序，满足 T4 数据完整性要求。
+许可证开头保留：
 
-### 8.4 名额上限与 R7
+```text
+ISC License
 
-提交报名和审核通过时都重新统计该课题 `Approved` 人数。
-
-审核通过时锁定课题行，防止两个并发事务同时读到“剩余 1 个名额”并同时通过。
-
-取舍：
-
-- 待审核报名可以暂时多于名额，最终审核通过人数绝不能超过名额。
-- 报名阶段也检查已通过人数，满额后自动停止接收新报名。
-- “已满额”是计算状态，不依赖某个缓存字段，避免统计值不一致。
-
-### 8.5 退出办理与 R6
-
-代码位置：`EnrollmentService.ExitAsync`
-
-校验：
-
-1. 只有 `Approved` 状态的报名可以退出。
-2. 当前用户必须是该课题的 `Primary + Accepted` 教师。
-3. 退出理由至少 5 个字符。
-4. 保存办理人、办理时间、退出原因。
-5. 状态改为 `Exited`，写入审计日志。
-
-前端：
-
-- 学生端没有任何退出按钮。
-- 教师可以在“报名审核 → 已录取 → 退出”办理。
-- 教师也可以在“我的课题 → 课题详情 → 办理退出”直接办理。
-
-取舍：
-
-- 不让学生在审核通过后自行撤回，避免绕过线下沟通。
-- 退出通过服务层状态校验和权限校验，不能通过直接修改 URL 绕过。
-- 退出后名额按通过人数重新计算，自然释放。
-
-### 8.6 教师课题数据范围
-
-教师拥有 `Applications.Review` 只是功能权限。
-
-每次课题查询、编辑、审核和退出都会检查 `TopicTeacher`：
-
-```csharp
-x.TeacherId == teacherId &&
-x.AssignmentRole == TeacherAssignmentRole.Primary &&
-x.InvitationStatus == InvitationStatus.Accepted
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022
+as part of Feather (MIT). All other copyright (c) for Lucide are held
+by Lucide Contributors 2022.
 ```
 
-作用：
+项目把图标路径内联到本地 SVG Sprite，不从外部网络加载，并且保留完整 copyright 和 permission notice，符合 ISC 许可证要求。
 
-- 防止修改他人课题。
-- 防止查看他人报名名单。
-- 防止审核他人课题的报名。
-- 防止为他人课题办理退出。
+### 6.5 现场回答模板
 
-取舍：
-
-- 不在控制器里只按课题 ID 查询，而是在服务层带上教师 ID 条件。
-- 找不到对应关系时返回拒绝或空集合，不返回其他课题数据。
-
-### 8.7 专业限制
-
-代码位置：
-
-- `TopicsController.Details`
-- `EnrollmentService.SubmitAsync`
-- `EnrollmentService.ReviewAsync`
-
-三层校验：
-
-1. 详情页判断学生专业，不匹配时不显示报名按钮并提示原因。
-2. 提交报名时再次判断。
-3. 审核通过前再次判断，防止历史遗留不匹配数据被通过。
-
-取舍：
-
-- 前端判断用于用户体验。
-- 服务层判断用于安全。
-- 审核时再次判断用于处理历史数据或绕过接口的数据。
-
-### 8.8 列表搜索、分页和空态
-
-已实现统一列表规范：
-
-- 搜索或筛选条件保留在查询字符串。
-- 用户管理、操作日志、报名审核、我的报名、指导的学生、退出记录均支持分页。
-- 课题库和我的课题每页 8 条。
-- 没有数据时使用 `_EmptyState` 显示原因。
-
-取舍：
-
-- 当前列表分页在控制器中对结果进行分页，适合课程项目数据规模，代码简单。
-- 如果数据增长到数十万条，应将分页下推到数据库 `Skip/Take`，避免一次加载完整列表。
-
-### 8.9 客户端即时校验
-
-没有引入 jQuery Validation，使用原生 JavaScript 实现：
-
-- 读取 ASP.NET Core DataAnnotations 输出的 `data-val-*`。
-- 支持必填、长度、范围、邮箱、密码一致性。
-- 支持 HTML5 `required`、`minlength`、`maxlength`、`min`、`max`。
-- 输入、失焦和提交时即时更新错误。
-- 提交前校验失败会阻止提交和确认弹窗。
-
-取舍：
-
-- 不依赖 jQuery，页面体积小。
-- 没有第三方客户端校验库，很多通用规则由自己的脚本实现。
-- 服务端 ModelState 和服务层校验仍然保留，客户端校验不是安全边界。
-
-### 8.10 联合指导模块删除
-
-当前版本按最新要求删除了联合指导：
-
-- 删除联合指导页面、控制器、接口和权限点。
-- 删除邀请、接受、拒绝、移除和移交逻辑。
-- `TopicTeacher` 查询只接受 `Primary + Accepted`。
-- 每个课题只保留一名指导教师。
-
-取舍：
-
-- 降低教师权限传播和邀请状态管理复杂度。
-- 如果原评分表仍要求 R8，需要教师确认已变更要求；否则应恢复联合指导。
-
-### 8.11 SQL Server 与 SQLite
-
-正式配置使用 SQL Server：
-
-- SQL Server 提供 `Serializable`、`UPDLOCK/ROWLOCK` 和过滤唯一索引。
-- 提供建库、建表、种子和迁移脚本。
-
-SQLite 只作为离线演示开关：
-
-- 便于没有 SQL Server 时查看界面和流程。
-- 不完全等价于 SQL Server 的行锁和并发能力。
-- 正式验收应使用 SQL Server。
-
-### 8.12 Excel 导出
-
-系统导出带 UTF-8 BOM 的 CSV 文件，可直接用 Excel 打开。
-
-取舍：
-
-- 不依赖 ClosedXML/EPPlus，避免额外包和许可证。
-- 如果必须生成 `.xlsx` 二进制工作簿，需要增加相应库或自行实现 OpenXML 导出。
+> 系统主要使用了 ASP.NET Core 9、EF Core 9.0.2、SQL Server Provider、SQLite Provider、Microsoft.Data.SqlClient 和 Lucide 图标，许可证分别为 MIT、Apache-2.0、Public Domain 和 ISC，没有 GPL/AGPL。README 列出了组件版本、许可证和用途，THIRD_PARTY_NOTICES 进一步列出源码来源；项目文件锁定版本，第三方版权声明和元数据没有被删除。以 EF Core 9.0.2 为例，项目通过官方 NuGet 引入，`.csproj` 锁定 9.0.2，官方包的元数据包含 MIT 许可证和 Git 提交号 `7bb42e8dd6df45b8570b7cb7ccdcfd5fb6460b0e`。Lucide 的完整 ISC 许可证文本也保存在 `wwwroot/licenses/lucide-LICENSE.txt`。
 
 ---
 
-## 9. 数据库约束与并发控制汇总
+## 7. 现场检查推荐打开顺序
 
-| 约束/机制 | 位置 | 解决的问题 |
-|---|---|---|
-| `Users.Account` 唯一索引 | `AppDbContext` | 账号不重复 |
-| `TopicTeachers(TopicId, TeacherId)` 唯一 | `AppDbContext` | 教师与课题关系不重复 |
-| `Applications(TopicId, StudentId)` 唯一 | `AppDbContext` | 同题不重复报名 |
-| `UX_Applications_OneApprovedPerStudent` | 过滤唯一索引 | 每名学生最多一条录取 |
-| 种子数据唯一键 | `DbInitializer`、SQL 种子 | 批次、账号、角色种子不重复 |
-| `Serializable` 事务 | `SubmitAsync`、`ReviewAsync`、`ExitAsync` | 多表状态一致性 |
-| `UPDLOCK, ROWLOCK` | 审核、报名、退出 | 防止并发超额和重复审核 |
-| 过滤唯一索引异常处理 | `ReviewAsync` | 冲突时提示刷新并回滚 |
+1. 打开本文件第 1 节，讲 R5 唯一录取联动。
+2. 打开 `EnrollmentService.ReviewAsync` 和 `AppDbContext` 的过滤唯一索引。
+3. 打开第 2 节，讲 PBKDF2 参数、数据库格式查询和四项验证测试。
+4. 打开第 3 节，依次展示 `site.css`、`site.js`、`AppUi.cs`、`_EmptyState.cshtml`。
+5. 打开 `docs/diagrams/database-er-diagram.svg` 展示 E-R 图。
+6. 打开 `Program.cs`、`DependencyInjection.cs`、`PermissionAuthorization.cs`，回答注册点和注入点。
+7. 打开 `docs/THIRD_PARTY_NOTICES.md`、`BiShe.Infrastructure.csproj` 和 `lucide-LICENSE.txt`，展示许可证履行。
 
----
+最终总结：
 
-## 10. 常见答辩问答
-
-### 问：为什么不在代码中判断 `role == "教师"`？
-
-答：角色和权限必须是可配置数据。代码只判断权限码，不判断角色名称。新增角色并分配权限后不需要修改代码。
-
-### 问：只隐藏菜单够不够？
-
-答：不够。菜单只是界面体验，所有控制器方法都使用 `[RequirePermission]`，服务端授权中间件会拦截伪造请求。
-
-### 问：管理员为什么没有直接拥有教师权限？
-
-答：遵循最小权限原则。管理员负责系统配置，不自动拥有业务操作权。需要时可以给管理员额外分配教师角色。
-
-### 问：为什么有接口权限还要做课题归属校验？
-
-答：RBAC 只回答“能不能使用审核功能”，不能回答“能审核哪个课题”。课题归属校验负责数据范围，防止跨课题访问。
-
-### 问：两个教师同时通过同一个学生怎么办？
-
-答：使用 Serializable 事务与课题行锁，并通过学生过滤唯一索引只允许一条 `Approved`。冲突事务回滚并返回并发冲突提示。
-
-### 问：两个学生同时争抢最后一个名额怎么办？
-
-答：审核通过时锁定课题记录，再统计已通过人数；人数达到名额后不允许继续通过。数据库唯一索引和事务保证状态一致。
-
-### 问：学生为什么不能自行退出？
-
-答：R6 要求退出必须由指导教师线下确认后办理。学生角色没有 `Applications.Exit` 权限，前端也没有退出入口；服务层再次校验退出者是否为该课题教师。
-
-### 问：账号停用后旧 Cookie 还有效吗？
-
-答：Cookie 可能仍存在，但权限查询会检查 `User.IsActive`，停用用户查询不到权限，后续受保护请求会被拒绝。
-
-### 问：角色权限修改后为什么要重新登录吗？
-
-答：不需要。Cookie 只保存用户 ID 等身份信息，每次受保护请求都会重新查询数据库权限。
-
-### 问：新增一个角色要改代码吗？
-
-答：不需要。管理员创建角色、勾选权限、分配角色即可。只有新增一种全新的接口能力时，才需要在代码中增加接口和权限码。
-
-### 问：为什么同时使用事务和唯一索引？
-
-答：事务负责多个表之间的业务状态联动，唯一索引是数据库层最后防线。即使应用层出现并发漏洞，数据库仍能阻止重复录取。
-
-### 问：为什么把业务失败放在 ServiceResult 中？
-
-答：登录和接口权限失败由 ASP.NET Core 授权框架处理；名额不足、专业不匹配、状态错误属于业务失败，使用 `ServiceResult.Fail` 返回并显示 Toast，便于给用户明确提示。
-
----
-
-## 11. 答辩讲解顺序建议
-
-1. 先用四层结构介绍项目。
-2. 讲 RBAC0 的 5 个实体和用户—角色—权限查询。
-3. 打开一个教师的“报名审核”控制器，指出 `[RequirePermission]`。
-4. 讲 `PermissionPolicyProvider` 和 `PermissionAuthorizationHandler`。
-5. 分别说明未登录、无权限、无课题数据范围三条失败链路。
-6. 讲 `ReviewAsync` 的事务、行锁、唯一索引和 R5 联动。
-7. 讲退出由教师办理、学生端无入口。
-8. 最后说明 SQL Server 正式模式、搜索分页空态和客户端即时校验。
-
-核心回答原则：
-
-> 接口权限由 RBAC 数据决定，数据范围由服务层课题归属决定，关键并发由数据库事务和唯一索引兜底。
+> 本系统以 RBAC 权限码控制接口访问，以服务层课题归属控制数据范围，以事务、行锁和数据库唯一索引保证唯一录取一致性；界面采用统一设计令牌和统一状态反馈规范；数据库使用 10 张规范化业务表；第三方组件均为宽松许可证并保留了来源、版本和许可声明。

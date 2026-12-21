@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2450" height="1240" viewBox="0 0 2450 1240">
+  <defs>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#17332d" flood-opacity=".10"/>
+    </filter>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto">
+      <path d="M0,0 L12,6 L0,12 Z" fill="#667772"/>
+    </marker>
+  </defs>
+
+  <style>
+    .bg { fill: #f3f6f4; }
+    .panel { fill: #ffffff; stroke: #d6e1dd; stroke-width: 2; }
+    .card { fill: #ffffff; stroke: #cbd8d3; stroke-width: 2; filter: url(#shadow); }
+    .title { font: 700 42px "Segoe UI", Arial, sans-serif; fill: #ffffff; }
+    .subtitle { font: 18px "Segoe UI", Arial, sans-serif; fill: #b9d7cf; }
+    .heading { font: 700 21px "Segoe UI", Arial, sans-serif; fill: #ffffff; }
+    .field { font: 15px Consolas, "Segoe UI", monospace; fill: #21332e; }
+    .muted { font: 14px "Segoe UI", Arial, sans-serif; fill: #63736e; }
+    .label { font: 700 15px "Segoe UI", Arial, sans-serif; fill: #4c5f59; }
+    .rbac { fill: #315b70; }
+    .core { fill: #2f735d; }
+    .apply { fill: #a45d2e; }
+    .audit { fill: #5f6675; }
+    .user { fill: #173b35; }
+    .rel { fill: none; stroke: #71827d; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    .rel-rbac { stroke: #527a90; }
+    .rel-core { stroke: #4e876f; }
+    .rel-apply { stroke: #b3713e; }
+    .rel-audit { stroke: #777f8e; }
+    .badge { fill: #edf4f1; stroke: #d4e0dc; stroke-width: 1; }
+  </style>
+
+  <rect class="bg" width="2450" height="1240"/>
+  <rect x="0" y="0" width="2450" height="118" fill="#173b35"/>
+  <text x="46" y="54" class="title">BiSheEnrollment System - Database E-R Diagram</text>
+  <text x="48" y="90" class="subtitle">SQL Server schema | RBAC0 | Batch and Topic | Application Review and Exit | Audit Log</text>
+
+  <rect class="panel" x="24" y="134" width="2402" height="350" rx="24"/>
+  <rect class="panel" x="24" y="496" width="2402" height="672" rx="24"/>
+
+  <rect class="badge" x="48" y="144" width="270" height="28" rx="14"/>
+  <text x="183" y="163" text-anchor="middle" class="label">RBAC0 authorization data</text>
+  <rect class="badge" x="48" y="516" width="390" height="34" rx="17"/>
+  <text x="243" y="539" text-anchor="middle" class="label">Business, enrollment and audit data</text>
+
+  <!-- Relations are drawn before cards so every endpoint remains behind its entity box. -->
+  <path class="rel rel-rbac" d="M405 250 H455 Q470 250 470 270 H520"/>
+  <text x="427" y="238" class="label">1</text>
+  <text x="488" y="292" class="label">N</text>
+
+  <path class="rel rel-rbac" d="M820 270 H920"/>
+  <text x="840" y="258" class="label">N</text>
+  <text x="895" y="258" class="label">1</text>
+
+  <path class="rel rel-rbac" d="M1250 260 H1310 Q1325 260 1325 272 H1360"/>
+  <text x="1270" y="248" class="label">1</text>
+  <text x="1330" y="294" class="label">N</text>
+
+  <path class="rel rel-rbac" d="M1690 272 H1745 Q1760 272 1760 255 H1800"/>
+  <text x="1710" y="294" class="label">N</text>
+  <text x="1768" y="243" class="label">1</text>
+
+  <path class="rel rel-core" d="M405 840 H510"/>
+  <text x="427" y="828" class="label">1</text>
+  <text x="485" y="828" class="label">N</text>
+
+  <path class="rel rel-core" d="M900 830 H1010"/>
+  <text x="925" y="818" class="label">1</text>
+  <text x="980" y="818" class="label">N</text>
+
+  <path class="rel rel-apply" d="M705 635 V604 Q705 588 721 588 H1708 Q1725 588 1725 605 V615"/>
+  <text x="1010" y="575" class="label">Topic 1 : N Application</text>
+
+  <path class="rel rel-core" d="M405 445 H1178 Q1200 445 1200 467 V675"/>
+  <text x="480" y="432" class="label">User (Teacher) 1 : N TopicTeacher</text>
+
+  <path class="rel rel-apply" d="M405 460 H465 Q480 460 480 475 V527 Q480 542 496 542 H1648 Q1665 542 1665 559 V615"/>
+  <text x="760" y="516" class="label">User (Student, Reviewer, ExitOperator) 1/0..1 : N Application</text>
+
+  <path class="rel rel-audit" d="M335 476 V485 Q335 500 351 500 H2174 Q2190 500 2190 516 V615"/>
+  <text x="1320" y="504" class="label">User 0..1 : N AuditLog</text>
+
+  <!-- RBAC0 tables -->
+  <g>
+    <rect class="card" x="45" y="176" width="360" height="300" rx="16"/>
+    <rect class="user" x="57" y="188" width="336" height="44" rx="10"/>
+    <text x="76" y="218" class="heading">Users</text>
+    <text x="76" y="263" class="field">PK  Id : Guid</text>
+    <text x="76" y="290" class="field">UK  Account : string(40)</text>
+    <text x="76" y="317" class="field">    Name : string(60)</text>
+    <text x="76" y="344" class="field">    Email : string(120)?</text>
+    <text x="76" y="371" class="field">    Major : string(80)?</text>
+    <text x="76" y="398" class="field">    PasswordHash : string(300)</text>
+    <text x="76" y="425" class="field">    IsActive : bool</text>
+    <text x="76" y="452" class="field">    CreatedAt : DateTimeOffset</text>
+  </g>
+
+  <g>
+    <rect class="card" x="520" y="190" width="300" height="160" rx="16"/>
+    <rect class="rbac" x="532" y="202" width="276" height="44" rx="10"/>
+    <text x="551" y="232" class="heading">UserRoles</text>
+    <text x="552" y="283" class="field">PK, FK  UserId : Guid</text>
+    <text x="552" y="315" class="field">PK, FK  RoleId : Guid</text>
+  </g>
+
+  <g>
+    <rect class="card" x="920" y="205" width="330" height="230" rx="16"/>
+    <rect class="rbac" x="932" y="217" width="306" height="44" rx="10"/>
+    <text x="951" y="247" class="heading">Roles</text>
+    <text x="952" y="292" class="field">PK  Id : Guid</text>
+    <text x="952" y="319" class="field">UK  Code : string(40)</text>
+    <text x="952" y="346" class="field">    Name : string(60)</text>
+    <text x="952" y="373" class="field">    Description : string(300)?</text>
+    <text x="952" y="400" class="field">    IsSystem : bool</text>
+  </g>
+
+  <g>
+    <rect class="card" x="1360" y="190" width="330" height="170" rx="16"/>
+    <rect class="rbac" x="1372" y="202" width="306" height="44" rx="10"/>
+    <text x="1391" y="232" class="heading">RolePermissions</text>
+    <text x="1392" y="283" class="field">PK, FK  RoleId : Guid</text>
+    <text x="1392" y="315" class="field">PK, FK  PermissionId : Guid</text>
+  </g>
+
+  <g>
+    <rect class="card" x="1800" y="205" width="420" height="200" rx="16"/>
+    <rect class="rbac" x="1812" y="217" width="396" height="44" rx="10"/>
+    <text x="1831" y="247" class="heading">Permissions</text>
+    <text x="1832" y="292" class="field">PK  Id : Guid</text>
+    <text x="1832" y="319" class="field">UK  Code : string(80)</text>
+    <text x="1832" y="346" class="field">    Name : string(80)</text>
+    <text x="1832" y="373" class="field">    Group : string(40)</text>
+  </g>
+
+  <!-- Core business tables -->
+  <g>
+    <rect class="card" x="45" y="650" width="360" height="390" rx="16"/>
+    <rect class="core" x="57" y="662" width="336" height="44" rx="10"/>
+    <text x="76" y="692" class="heading">Batches</text>
+    <text x="76" y="736" class="field">PK  Id : Guid</text>
+    <text x="76" y="763" class="field">UK  AcademicYear : string(20)</text>
+    <text x="76" y="790" class="field">    Name : string(100)</text>
+    <text x="76" y="817" class="field">    RegistrationStart / End</text>
+    <text x="76" y="844" class="field">    ReviewStart / End</text>
+    <text x="76" y="871" class="field">    StudentApplicationLimit : int</text>
+    <text x="76" y="898" class="field">    IsOpen : bool</text>
+    <text x="76" y="925" class="field">    ResultsPublished : bool</text>
+    <text x="76" y="952" class="field">    CreatedAt : DateTimeOffset</text>
+    <text x="76" y="979" class="field">    Topics : Topic[]</text>
+  </g>
+
+  <g>
+    <rect class="card" x="510" y="635" width="390" height="410" rx="16"/>
+    <rect class="core" x="522" y="647" width="366" height="44" rx="10"/>
+    <text x="541" y="677" class="heading">Topics</text>
+    <text x="541" y="721" class="field">PK  Id : Guid</text>
+    <text x="541" y="748" class="field">FK  BatchId : Guid</text>
+    <text x="541" y="775" class="field">    Title : string(150)</text>
+    <text x="541" y="802" class="field">    Description : string(2000)</text>
+    <text x="541" y="829" class="field">    Requirements : string(1000)</text>
+    <text x="541" y="856" class="field">    Capacity : int</text>
+    <text x="541" y="883" class="field">    Major : string(80)</text>
+    <text x="541" y="910" class="field">    Status : TopicStatus</text>
+    <text x="541" y="937" class="field">    CreatedAt / UpdatedAt</text>
+    <text x="541" y="964" class="field">    ClosedAt : DateTimeOffset?</text>
+    <text x="541" y="991" class="field">    IX : (BatchId, Status)</text>
+  </g>
+
+  <g>
+    <rect class="card" x="1010" y="675" width="390" height="310" rx="16"/>
+    <rect class="core" x="1022" y="687" width="366" height="44" rx="10"/>
+    <text x="1041" y="717" class="heading">TopicTeachers</text>
+    <text x="1041" y="761" class="field">PK  Id : Guid</text>
+    <text x="1041" y="788" class="field">FK  TopicId : Guid</text>
+    <text x="1041" y="815" class="field">FK  TeacherId : Guid</text>
+    <text x="1041" y="842" class="field">    AssignmentRole : enum</text>
+    <text x="1041" y="869" class="field">    InvitationStatus : enum</text>
+    <text x="1041" y="896" class="field">    InvitedAt / RespondedAt</text>
+    <text x="1041" y="923" class="field">UK  (TopicId, TeacherId)</text>
+    <text x="1041" y="950" class="field">Current rule: Primary + Accepted</text>
+  </g>
+
+  <g>
+    <rect class="card" x="1500" y="615" width="450" height="450" rx="16"/>
+    <rect class="apply" x="1512" y="627" width="426" height="44" rx="10"/>
+    <text x="1531" y="657" class="heading">Applications</text>
+    <text x="1531" y="701" class="field">PK  Id : Guid</text>
+    <text x="1531" y="728" class="field">FK  TopicId : Guid</text>
+    <text x="1531" y="755" class="field">FK  StudentId : Guid</text>
+    <text x="1531" y="782" class="field">    Statement : string(2000)</text>
+    <text x="1531" y="809" class="field">    Status : ApplicationStatus</text>
+    <text x="1531" y="836" class="field">    ReviewComment : string(500)?</text>
+    <text x="1531" y="863" class="field">FK  ReviewedBy : Guid?</text>
+    <text x="1531" y="890" class="field">    ReviewedAt : DateTimeOffset?</text>
+    <text x="1531" y="917" class="field">    StatusReason : string(300)?</text>
+    <text x="1531" y="944" class="field">FK  ExitedBy : Guid?</text>
+    <text x="1531" y="971" class="field">    ExitedAt : DateTimeOffset?</text>
+    <text x="1531" y="998" class="field">    ExitReason : string(500)?</text>
+    <text x="1531" y="1025" class="field">    UK  (TopicId, StudentId)</text>
+    <text x="1531" y="1052" class="field">UF  StudentId WHERE Status='Approved'</text>
+  </g>
+
+  <g>
+    <rect class="card" x="2030" y="615" width="365" height="350" rx="16"/>
+    <rect class="audit" x="2042" y="627" width="341" height="44" rx="10"/>
+    <text x="2061" y="657" class="heading">AuditLogs</text>
+    <text x="2061" y="701" class="field">PK  Id : Guid</text>
+    <text x="2061" y="728" class="field">FK  UserId : Guid?</text>
+    <text x="2061" y="755" class="field">    Action : string(80)</text>
+    <text x="2061" y="782" class="field">    EntityType : string(60)</text>
+    <text x="2061" y="809" class="field">    EntityId : string(80)?</text>
+    <text x="2061" y="836" class="field">    Detail : string(1000)</text>
+    <text x="2061" y="863" class="field">    IpAddress : string(80)?</text>
+    <text x="2061" y="890" class="field">    CreatedAt : DateTimeOffset</text>
+    <text x="2061" y="917" class="field">IX  CreatedAt</text>
+  </g>
+
+  <rect class="badge" x="48" y="1178" width="2160" height="42" rx="21"/>
+  <text x="68" y="1205" class="muted">Legend: PK = primary key, FK = foreign key, UK = unique index, UF = filtered unique index. AuditLog.EntityType + EntityId is a logical reference and is not a database FK.</text>
+</svg>
