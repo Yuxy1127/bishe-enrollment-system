@@ -129,6 +129,23 @@ CREATE TABLE [Applications] (
 GO
 
 
+CREATE TABLE [TopicInvitations] (
+    [Id] uniqueidentifier NOT NULL,
+    [TopicId] uniqueidentifier NOT NULL,
+    [StudentId] uniqueidentifier NOT NULL,
+    [InvitedBy] uniqueidentifier NOT NULL,
+    [Status] nvarchar(30) NOT NULL,
+    [Message] nvarchar(500) NULL,
+    [CreatedAt] datetimeoffset NOT NULL,
+    [ResolvedAt] datetimeoffset NULL,
+    CONSTRAINT [PK_TopicInvitations] PRIMARY KEY ([Id]),
+    CONSTRAINT [FK_TopicInvitations_Topics_TopicId] FOREIGN KEY ([TopicId]) REFERENCES [Topics] ([Id]) ON DELETE CASCADE,
+    CONSTRAINT [FK_TopicInvitations_Users_InvitedBy] FOREIGN KEY ([InvitedBy]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION,
+    CONSTRAINT [FK_TopicInvitations_Users_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION
+);
+GO
+
+
 CREATE TABLE [TopicTeachers] (
     [Id] uniqueidentifier NOT NULL,
     [TopicId] uniqueidentifier NOT NULL,
@@ -185,6 +202,18 @@ GO
 
 
 CREATE INDEX [IX_Topics_BatchId_Status] ON [Topics] ([BatchId], [Status]);
+GO
+
+
+CREATE INDEX [IX_TopicInvitations_InvitedBy] ON [TopicInvitations] ([InvitedBy]);
+GO
+
+
+CREATE INDEX [IX_TopicInvitations_StudentId_Status] ON [TopicInvitations] ([StudentId], [Status]);
+GO
+
+
+CREATE UNIQUE INDEX [UX_TopicInvitations_OnePending] ON [TopicInvitations] ([TopicId], [StudentId]) WHERE [Status] = 'Pending';
 GO
 
 

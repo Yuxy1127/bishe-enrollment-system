@@ -10,6 +10,8 @@ public sealed class TopicsController(
     ITopicService topics,
     IAccountService accounts) : AppController
 {
+    // 当前专业列表在代码中维护；权限和角色可数据配置，但新增专业仍需修改代码，
+    // 后续可迁移为数据库中的专业字典表，避免代码与教务数据不一致。
     private static readonly string[] Majors =
     [
         "计算机科学与技术",
@@ -89,6 +91,7 @@ public sealed class TopicsController(
         var permissions = await accounts.GetPermissionsAsync(CurrentUserId, ct);
         var user = await accounts.GetUserAsync(CurrentUserId, ct);
         var isApplicant = permissions.Contains(PermissionCodes.ApplicationsSubmit);
+        // 页面上的专业判断只用于决定是否显示报名入口；提交和审核时服务层仍会重新校验。
         var majorEligible = user is not null && IsMajorEligible(user.Major, model.Major);
         ViewBag.IsStudentApplicant = isApplicant;
         ViewBag.MajorEligible = majorEligible;

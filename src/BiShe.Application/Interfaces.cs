@@ -14,6 +14,7 @@ public interface IAccountService
     Task<ServiceResult> SetUserActiveAsync(Guid userId, bool isActive, CancellationToken ct = default);
     Task<ServiceResult<string>> ResetPasswordAsync(Guid userId, CancellationToken ct = default);
     Task<ServiceResult> CreateRoleAsync(string code, string name, string? description, CancellationToken ct = default);
+    Task<ServiceResult> DeleteRoleAsync(Guid roleId, CancellationToken ct = default);
     Task<IReadOnlySet<string>> GetRolePermissionsAsync(Guid roleId, CancellationToken ct = default);
     Task<ServiceResult> UpdateRolePermissionsAsync(Guid roleId, IReadOnlyCollection<string> permissionCodes, CancellationToken ct = default);
     Task<IReadOnlySet<Guid>> GetUserRoleIdsAsync(Guid userId, CancellationToken ct = default);
@@ -51,6 +52,17 @@ public interface IEnrollmentService
     Task<IReadOnlyList<MyStudentDto>> GetMyStudentsAsync(Guid teacherId, CancellationToken ct = default);
     Task<ServiceResult> ExitAsync(Guid applicationId, Guid teacherId, string reason, CancellationToken ct = default);
     Task<IReadOnlyList<ReviewApplicationDto>> GetExitRecordsAsync(CancellationToken ct = default);
+}
+
+public interface ITopicInvitationService
+{
+    Task<IReadOnlyList<TopicInvitationDto>> GetMyInvitationsAsync(Guid studentId, CancellationToken ct = default);
+    Task<IReadOnlyList<TopicInvitationDto>> GetTeacherInvitationsAsync(Guid teacherId, Guid? topicId, CancellationToken ct = default);
+    Task<IReadOnlyList<InvitationCandidateDto>> SearchEligibleStudentsAsync(Guid topicId, Guid teacherId, string? keyword, CancellationToken ct = default);
+    Task<ServiceResult> SendAsync(Guid topicId, Guid studentId, Guid teacherId, string? message, CancellationToken ct = default);
+    Task<ServiceResult> AcceptAsync(Guid invitationId, Guid studentId, CancellationToken ct = default);
+    Task<ServiceResult> RejectAsync(Guid invitationId, Guid studentId, CancellationToken ct = default);
+    Task<ServiceResult> CancelAsync(Guid invitationId, Guid teacherId, CancellationToken ct = default);
 }
 
 public interface IDashboardService

@@ -67,6 +67,8 @@ sqlcmd -S "(localdb)\MSSQLLocalDB" -E -i scripts/02_seed.sql
 
 如果是升级已有数据库，请先执行 `scripts/04_remove_joint_guidance.sql`。该脚本会删除旧的联合指导权限、联合指导教师和待处理邀请，仅保留 `Primary + Accepted` 的主指导教师关系。
 
+已有数据库需要启用教师邀请学生功能时，再执行 `scripts/05_add_topic_invitations.sql`。该脚本会新增 `TopicInvitations` 表、邀请索引以及教师和学生相关权限。
+
 如果数据库为空且当前连接账号拥有建库/建表权限，应用启动时也会通过 EF Core 自动创建表并写入同样的演示数据。生产环境建议明确执行 SQL 脚本。
 
 ### 3. 配置连接字符串

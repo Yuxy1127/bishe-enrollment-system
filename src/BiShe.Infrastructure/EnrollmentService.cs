@@ -6,6 +6,18 @@ using DomainApplication = BiShe.Domain.Application;
 
 namespace BiShe.Infrastructure;
 
+// 业务流程中的已知边界与设计取舍：
+// - 报名、审核、退出都涉及多表状态，使用 Serializable 事务；SQL Server 下配合 UPDLOCK/ROWLOCK 行锁，
+//   数据库过滤唯一索引是防止重复录取的最后防线；SQLite 仅用于演示，不具备等价行锁能力。
+// - 学生审核通过后不能自行退出，必须由指导教师办理；退出后当前实现不允许该学生再报名其他课题，
+//   如需重新分配，需要通过线下审批或后续扩展补录流程。
+// - 错过报名截止时间时没有单人补报名入口，只能由管理员延长或重新开放批次时间，临时对所有学生生效。
+// 扩展设计评估（当前未实现）：教师邀请学生进入自己的课题组。
+// - 如果“课题组”就是现有 Topic，推荐流程为“教师发送邀请 -> 学生接受或拒绝 -> 学生接受后生成录取记录”，
+//   复用事务、名额、专业限制、R5 唯一归属和审计日志，属于中等改造。
+// - 如果“课题组”是独立于 Topic 的研究团队，需要新增课题组实体、成员关系和独立邀请状态，属于较大改造。
+// - 无论采用哪种方式，邀请接受都必须放在事务中重新检查批次、课题状态、名额、专业、已有录取和重复邀请，
+//   不能只在前端判断，也不能直接绕过 R5/R7 校验写入 Approved。
 public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
 {
     public async Task<ServiceResult> SubmitAsync(
@@ -19,6 +31,8 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
             return ServiceResult.Fail("个人陈述至少需要 10 个字符。");
         }
 
+        // 报名要同时检查课题名额、志愿上限和重复报名；Serializable 事务与课题行锁用于减少并发冲突，
+        // 数据库唯一索引仍作为防止重复数据的最后防线。
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
@@ -44,11 +58,13 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
             {
                 return ServiceResult.Fail("学生账号不可用。");
             }
+            // 页面隐藏报名按钮只改善体验，专业资格必须在服务端重新校验，防止直接构造请求绕过页面。
             if (!IsMajorEligible(student.Major, topic.Major))
             {
                 return ServiceResult.Fail(
                     $"该课题面向“{topic.Major}”专业，您的专业为“{student.Major ?? "未填写"}”，不能报名。");
             }
+            // 已录取或已办理退出的学生不能再次报名；审核通过后的退出只能由指导教师线下确认后办理。
             if (await db.Applications.AnyAsync(x =>
                     x.StudentId == studentId &&
                     (x.Status == ApplicationStatus.Approved || x.Status == ApplicationStatus.Exited), ct))
@@ -68,6 +84,7 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
                 return ServiceResult.Fail($"最多同时保留 {batch.StudentApplicationLimit} 个有效志愿。");
             }
 
+            // 名额按 Approved 报名数实时计算，待审核报名可以暂时超过名额，审核通过时还会再次检查上限。
             var approvedCount = await db.Applications.CountAsync(x =>
                 x.TopicId == topicId && x.Status == ApplicationStatus.Approved, ct);
             if (approvedCount >= topic.Capacity)
@@ -96,6 +113,7 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
         }
         catch (DbUpdateException)
         {
+            // 例如同题唯一索引或并发写入冲突；事务随 using 结束回滚，返回可重试提示。
             return ServiceResult.Fail("报名发生并发冲突，请刷新后重试。");
         }
     }
@@ -108,6 +126,7 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
         {
             return ServiceResult.Fail("报名不存在或不属于当前账号。");
         }
+        // R6：学生只能撤回尚未审核的报名；审核通过后的退出必须由指导教师办理。
         if (application.Status != ApplicationStatus.Pending)
         {
             return ServiceResult.Fail("只有待审核报名可以主动撤回。");
@@ -222,6 +241,7 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
             return ServiceResult.Fail("审核不通过时请填写审核意见。");
         }
 
+        // 审核通过会同时修改当前报名和其他待审核报名，必须放在同一事务中保持一致。
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
@@ -230,6 +250,8 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
             {
                 return ServiceResult.Fail("报名记录不存在。");
             }
+            // RBAC 只决定教师能否调用审核接口，这里继续校验数据范围：
+            // 只有当前课题的 Primary + Accepted 指导教师才能处理该报名。
             var assignment = await db.TopicTeachers.AsNoTracking()
                 .Include(x => x.Teacher)
                 .SingleOrDefaultAsync(x =>
@@ -256,6 +278,7 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
 
             if (approve)
             {
+                // 最终通过前重查专业、名额和重复录取，避免过期页面或并发请求绕过限制。
                 var lockedTopic = await LockTopicAsync(topic.Id, ct);
                 if (lockedTopic is null)
                 {
@@ -287,6 +310,8 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
                 application.ReviewedAt = now;
                 application.ReviewComment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
 
+                // R5 唯一归属联动：录取后使同一学生的其他待审核报名失效。
+                // 若两名教师并发录取同一学生，过滤唯一索引会阻止第二条 Approved 写入。
                 var otherPending = await db.Applications
                     .Where(x =>
                         x.StudentId == application.StudentId &&
@@ -330,6 +355,7 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
         }
         catch (DbUpdateException)
         {
+            // 唯一索引冲突、并发更新等数据库异常统一转为业务失败，未提交事务会自动回滚。
             return ServiceResult.Fail("审核发生并发冲突，系统已阻止重复录取，请刷新后重试。");
         }
     }
@@ -395,16 +421,19 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
             return ServiceResult.Fail("退出理由至少需要 5 个字符。");
         }
 
+        // 退出办理需要锁定报名，并把状态、办理人、时间、理由和审计日志放在同一事务中保存。
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var application = await LockApplicationAsync(applicationId, ct);
         if (application is null)
         {
             return ServiceResult.Fail("报名记录不存在。");
         }
+        // R6：只有已录取报名可以退出，且学生端不提供退出入口，必须由指导教师确认后办理。
         if (application.Status != ApplicationStatus.Approved)
         {
             return ServiceResult.Fail("只有已录取的报名可以办理退出。");
         }
+        // 除 Applications.Exit 接口权限外，还要确认当前教师确实负责该课题。
         var assignment = await db.TopicTeachers.AsNoTracking()
             .Include(x => x.Teacher)
             .SingleOrDefaultAsync(x =>
@@ -417,6 +446,7 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
             return ServiceResult.Fail("您无权办理该课题的退出。");
         }
 
+        // 名额不单独存储，而是按 Approved 数量实时计算；状态改为 Exited 后会自动释放名额。
         application.Status = ApplicationStatus.Exited;
         application.ExitedBy = teacherId;
         application.ExitedAt = DateTimeOffset.Now;
@@ -468,6 +498,8 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
 
     private async Task<Topic?> LockTopicAsync(Guid topicId, CancellationToken ct)
     {
+        // SQL Server 下通过 UPDLOCK + ROWLOCK 配合 Serializable 事务锁定关键行，
+        // 防止并发报名或审核同时通过校验；SQLite 演示模式退化为普通查询，不具备等价行锁。
         if (db.Database.IsSqlServer())
         {
             return await db.Topics
@@ -488,8 +520,9 @@ public sealed class EnrollmentService(AppDbContext db) : IEnrollmentService
         return await db.Applications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
     }
 
-    private static bool IsMajorEligible(string? studentMajor, string topicMajor)
+    internal static bool IsMajorEligible(string? studentMajor, string topicMajor)
     {
+        // “不限/不限专业”对所有已填写专业开放；其他课题要求专业精确匹配，空专业不能报名。
         if (string.IsNullOrWhiteSpace(studentMajor))
         {
             return false;

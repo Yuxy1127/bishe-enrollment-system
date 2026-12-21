@@ -31,7 +31,19 @@
                             <td><span class="mini-role">@role.Code</span></td>
                             <td>@role.UserCount</td>
                             <td>@role.PermissionCount</td>
-                            <td><a class="text-link" asp-action="RolePermissions" asp-route-id="@role.Id">配置权限 <svg class="icon"><use href="/icons.svg#arrow-right"></use></svg></a></td>
+                            <td>
+                                <div class="inline-actions">
+                                    <a class="text-link" asp-action="RolePermissions" asp-route-id="@role.Id">配置权限 <svg class="icon"><use href="/icons.svg#arrow-right"></use></svg></a>
+                                    @if (!role.IsSystem)
+                                    {
+                                        <form asp-action="DeleteRole" asp-route-id="@role.Id" method="post"
+                                              data-confirm="删除角色“@role.Name”后不可恢复。仍分配给用户的角色不能删除。"
+                                              data-confirm-title="确认删除角色？">
+                                            <button type="submit" class="btn btn-quiet btn-sm btn-danger-quiet">删除</button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
                         </tr>
                     }
                 </tbody>

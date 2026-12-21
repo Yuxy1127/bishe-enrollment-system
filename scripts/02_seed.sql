@@ -46,7 +46,10 @@ INSERT INTO [Permissions] ([Id], [Code], [Name], [Group]) VALUES
 ('10000000-0000-0000-0000-000000000016', N'Statistics.View', N'查看全局统计', N'统计'),
 ('10000000-0000-0000-0000-000000000017', N'Logs.View', N'查看操作日志', N'系统'),
 ('10000000-0000-0000-0000-000000000021', N'Results.Publish', N'发布最终结果', N'统计'),
-('10000000-0000-0000-0000-000000000022', N'ExitRecords.View', N'查看退出记录', N'统计');
+('10000000-0000-0000-0000-000000000022', N'ExitRecords.View', N'查看退出记录', N'统计'),
+('10000000-0000-0000-0000-000000000023', N'Topics.InviteStudent', N'邀请学生进入课题', N'课题'),
+('10000000-0000-0000-0000-000000000024', N'Invitations.ViewOwn', N'查看本人邀请', N'报名'),
+('10000000-0000-0000-0000-000000000025', N'Invitations.Respond', N'处理本人邀请', N'报名');
 
 -- 内置角色
 INSERT INTO [Roles] ([Id], [Code], [Name], [Description], [IsSystem]) VALUES
@@ -66,14 +69,14 @@ INSERT INTO [RolePermissions] ([RoleId], [PermissionId])
 SELECT @TeacherRoleId, p.[Id] FROM [Permissions] p
 WHERE p.[Code] IN (
     N'Dashboard.View', N'Topics.View', N'Topics.Create', N'Topics.ManageOwn', N'Topics.Withdraw',
-    N'Applications.Review', N'Applications.Exit', N'TeacherStudents.View'
+    N'Applications.Review', N'Applications.Exit', N'TeacherStudents.View', N'Topics.InviteStudent'
 );
 
 INSERT INTO [RolePermissions] ([RoleId], [PermissionId])
 SELECT @StudentRoleId, p.[Id] FROM [Permissions] p
 WHERE p.[Code] IN (
     N'Dashboard.View', N'Topics.View', N'Applications.Submit', N'Applications.WithdrawOwn',
-    N'Applications.ViewOwn', N'StudentResult.View'
+    N'Applications.ViewOwn', N'StudentResult.View', N'Invitations.ViewOwn', N'Invitations.Respond'
 );
 
 -- 测试账号：密码均使用 PBKDF2-SHA256（120000 次迭代，随机盐由应用生成）

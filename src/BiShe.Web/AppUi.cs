@@ -2,6 +2,8 @@ using BiShe.Domain;
 
 namespace BiShe.Web;
 
+// UI 统一映射：状态文案、状态 CSS 类、时间格式和头像首字集中维护，
+// 各页面不重复写 switch，保证同一状态在全站显示一致。
 public static class AppUi
 {
     public static string DateTimeText(DateTimeOffset? value) =>
@@ -61,6 +63,24 @@ public static class AppUi
             _ => "status-muted"
         };
     }
+
+    public static string TopicInvitationStatusText(TopicInvitationStatus status) => status switch
+    {
+        TopicInvitationStatus.Pending => "待处理",
+        TopicInvitationStatus.Accepted => "已接受",
+        TopicInvitationStatus.Rejected => "已拒绝",
+        TopicInvitationStatus.Cancelled => "已取消",
+        _ => "-"
+    };
+
+    public static string TopicInvitationStatusClass(TopicInvitationStatus status) => status switch
+    {
+        TopicInvitationStatus.Pending => "status-pending",
+        TopicInvitationStatus.Accepted => "status-approved",
+        TopicInvitationStatus.Rejected => "status-rejected",
+        TopicInvitationStatus.Cancelled => "status-muted",
+        _ => "status-muted"
+    };
 
     public static string Initial(string name) =>
         string.IsNullOrWhiteSpace(name) ? "用" : name.Trim()[..1];

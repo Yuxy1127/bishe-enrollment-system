@@ -43,10 +43,11 @@ public sealed class DbInitializer(AppDbContext db)
         Grant(teacherRole,
             PermissionCodes.DashboardView, PermissionCodes.TopicsView, PermissionCodes.TopicsCreate,
             PermissionCodes.TopicsManageOwn, PermissionCodes.TopicsWithdraw, PermissionCodes.ApplicationsReview,
-            PermissionCodes.ApplicationsExit, PermissionCodes.TeacherStudentsView);
+            PermissionCodes.ApplicationsExit, PermissionCodes.TeacherStudentsView, PermissionCodes.TopicsInviteStudent);
         Grant(studentRole,
             PermissionCodes.DashboardView, PermissionCodes.TopicsView, PermissionCodes.ApplicationsSubmit,
-            PermissionCodes.ApplicationsWithdrawOwn, PermissionCodes.ApplicationsViewOwn, PermissionCodes.StudentResultView);
+            PermissionCodes.ApplicationsWithdrawOwn, PermissionCodes.ApplicationsViewOwn, PermissionCodes.StudentResultView,
+            PermissionCodes.InvitationsViewOwn, PermissionCodes.InvitationsRespond);
 
         var adminPassword = PasswordHasher.Hash("Admin@123");
         var teacherPassword = PasswordHasher.Hash("Teacher@123");

@@ -13,6 +13,8 @@ public abstract class AppController : Controller
         int page,
         int pageSize = 8)
     {
+        // 当前列表先在内存中分页，适合课程项目的数据规模；
+        // 数据量增大后应把 Skip/Take 下推到数据库查询，避免完整加载结果集。
         var total = items.Count;
         var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
         var pageNumber = Math.Clamp(page, 1, totalPages);

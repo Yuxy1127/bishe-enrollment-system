@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using BiShe.Application;
 
 namespace BiShe.Web.ViewModels;
 
@@ -146,4 +147,15 @@ public sealed class BatchFormViewModel
 
     [Display(Name = "开放批次")]
     public bool IsOpen { get; set; } = true;
+}
+
+public sealed class InvitationTeacherViewModel
+{
+    public IReadOnlyList<TopicSummaryDto> ManagedTopics { get; init; } = [];
+    public TopicSummaryDto? SelectedTopic { get; init; }
+    public string? Keyword { get; init; }
+    public string? Status { get; init; }
+    public IReadOnlyList<InvitationCandidateDto> Candidates { get; init; } = [];
+    public PagedResult<TopicInvitationDto> Invitations { get; init; } =
+        new([], 1, 8, 0);
 }

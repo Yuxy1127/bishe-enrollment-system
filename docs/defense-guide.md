@@ -167,6 +167,40 @@ WHERE Status = 'Approved';
 
 > 我们选择的核心功能性需求是 R5 唯一录取联动。教师审核通过一份报名后，当前报名变为已录取，同一学生的其他待审核报名会自动变为已失效。这个功能不仅修改一张表，还涉及课题归属、名额、学生专业、事务、行锁、数据库过滤唯一索引和审计日志，所以最能体现系统完整业务链路。
 
+### 1.8 新增流程：教师邀请学生进入课题
+
+规则：
+
+1. 教师只能邀请自己负责课题的学生，不能直接把学生加入。
+2. 学生必须在“我的邀请”中选择接受或拒绝。
+3. 接受邀请不受报名截止时间限制，但批次必须开放、结果未发布、课题必须是报名中状态。
+4. 学生接受后自动生成一条 `Approved` 报名，占用课题名额，并使该学生其他 `Pending` 报名失效。
+5. 学生拒绝或教师取消后，教师可以再次发送邀请。
+
+状态机：
+
+```text
+Pending -> Accepted：学生接受，自动生成 Approved 报名并执行 R5 联动
+Pending -> Rejected：学生拒绝
+Pending -> Cancelled：教师取消
+Rejected / Cancelled -> 可重新发送新的 Pending 邀请
+```
+
+数据库约束：
+
+```sql
+CREATE UNIQUE INDEX UX_TopicInvitations_OnePending
+ON TopicInvitations(TopicId, StudentId)
+WHERE Status = 'Pending';
+```
+
+核心服务：`src/BiShe.Infrastructure/TopicInvitationService.cs`。
+
+页面入口：
+
+- 教师：`我的课题` 同级菜单“邀请学生”。
+- 学生：左侧“我的邀请”。
+
 ---
 
 ## 2. 可量化非功能需求：口令安全存储
@@ -587,6 +621,7 @@ erDiagram
 | `Topics` | 课题、名额、面向专业、状态 | `Id` | `BatchId` 外键；`(BatchId, Status)` 索引 |
 | `TopicTeachers` | 课题与指导教师关系 | `Id` | `(TopicId, TeacherId)` 唯一 |
 | `Applications` | 学生报名、审核、退出状态与原因 | `Id` | `(TopicId, StudentId)` 唯一；学生 `Approved` 过滤唯一索引 |
+| `TopicInvitations` | 教师发给学生的课题邀请、处理状态和说明 | `Id` | 外键到课题、学生和邀请教师；`Pending` 邀请过滤唯一索引 |
 | `AuditLogs` | 操作人、动作、对象、详情、IP、时间 | `Id` | `UserId` 可空外键，删除用户时置空 |
 
 ### 4.3 核心关系和基数
@@ -601,6 +636,9 @@ Topic 1 : N Application
 AppUser（学生）1 : N Application
 AppUser（审核人）0..1 : N Application
 AppUser（退出办理人）0..1 : N Application
+Topic 1 : N TopicInvitation
+AppUser（被邀请学生）1 : N TopicInvitation
+AppUser（邀请教师）1 : N TopicInvitation
 AppUser（操作人）0..1 : N AuditLog
 ```
 
@@ -623,6 +661,15 @@ entity.HasIndex(x => new { x.TopicId, x.TeacherId }).IsUnique();
 entity.HasIndex(x => new { x.TopicId, x.StudentId }).IsUnique();
 ```
 
+`TopicInvitations` 的待处理邀请过滤唯一索引：
+
+```csharp
+entity.HasIndex(x => new { x.TopicId, x.StudentId })
+    .IsUnique()
+    .HasFilter("[Status] = 'Pending'")
+    .HasDatabaseName("UX_TopicInvitations_OnePending");
+```
+
 唯一归属过滤索引：
 
 ```csharp
@@ -642,7 +689,7 @@ entity.HasIndex(x => x.StudentId)
 BiSheEnrollment
 ```
 
-展开 `Tables` 后可以直接看到 10 张表。展示约束时可以执行：
+展开 `Tables` 后可以直接看到 11 张表。展示约束时可以执行：
 
 ```sql
 USE [BiSheEnrollment];
@@ -692,6 +739,10 @@ scripts/02_seed.sql
 问：为什么 `AuditLogs.EntityId` 不设置外键？
 
 答：审计日志可以记录课题、报名、角色、批次、用户等不同类型对象，是逻辑引用。使用 `EntityType + EntityId` 可以在对象变化后仍保留历史日志。
+
+问：为什么被拒绝或取消的邀请可以重新发送？
+
+答：唯一索引只过滤 `Status = 'Pending'` 的记录，因此同一课题和同一学生最多只有一条待处理邀请，但已拒绝、已取消的记录会作为历史保留，教师可以重新发送新的邀请。
 
 问：为什么审核人和退出办理人可以为空？
 
@@ -1187,4 +1238,4 @@ by Lucide Contributors 2022.
 
 最终总结：
 
-> 本系统以 RBAC 权限码控制接口访问，以服务层课题归属控制数据范围，以事务、行锁和数据库唯一索引保证唯一录取一致性；界面采用统一设计令牌和统一状态反馈规范；数据库使用 10 张规范化业务表；第三方组件均为宽松许可证并保留了来源、版本和许可声明。
+> 本系统以 RBAC 权限码控制接口访问，以服务层课题归属控制数据范围，以事务、行锁和数据库唯一索引保证唯一录取一致性；界面采用统一设计令牌和统一状态反馈规范；数据库使用 11 张规范化业务表；第三方组件均为宽松许可证并保留了来源、版本和许可声明。

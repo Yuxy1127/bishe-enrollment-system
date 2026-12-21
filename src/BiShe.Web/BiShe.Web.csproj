@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <!-- ASP.NET Core / .NET 9 使用 MIT 许可证：提供 MVC、路由、依赖注入、Cookie 认证和授权中间件。 -->
   <ItemGroup>
     <ProjectReference Include="..\BiShe.Domain\BiShe.Domain.csproj" />
     <ProjectReference Include="..\BiShe.Application\BiShe.Application.csproj" />

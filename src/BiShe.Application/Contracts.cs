@@ -155,6 +155,27 @@ public sealed record MyStudentDto(
     ApplicationStatus Status,
     DateTimeOffset ApprovedAt);
 
+public sealed record TopicInvitationDto(
+    Guid Id,
+    Guid TopicId,
+    string TopicTitle,
+    string TopicMajor,
+    Guid StudentId,
+    string StudentName,
+    string StudentAccount,
+    string? StudentMajor,
+    string InvitedByName,
+    TopicInvitationStatus Status,
+    string? Message,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? ResolvedAt);
+
+public sealed record InvitationCandidateDto(
+    Guid StudentId,
+    string StudentName,
+    string StudentAccount,
+    string? Major);
+
 public sealed record DashboardDto(
     string GreetingName,
     BatchDto? CurrentBatch,

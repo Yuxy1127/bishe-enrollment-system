@@ -55,6 +55,8 @@ public sealed class ApplicationsController(IEnrollmentService enrollments) : App
         return RedirectToAction(nameof(My));
     }
 
+    // [RequirePermission] 在 Action 执行前由 ASP.NET Core 授权中间件检查。
+    // 这里只声明功能权限 Applications.Review；进入服务层后还要校验该报名是否属于当前教师负责的课题。
     [RequirePermission(PermissionCodes.ApplicationsReview)]
     public async Task<IActionResult> ReviewQueue(
         string? status,

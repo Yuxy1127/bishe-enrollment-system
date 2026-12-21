@@ -1,0 +1,206 @@
+@model InvitationTeacherViewModel
+@{
+    ViewData["Title"] = "邀请学生";
+    var selected = Model.SelectedTopic;
+}
+
+<div class="page-head">
+    <div>
+        <h2>邀请学生</h2>
+        <p>教师发送邀请，学生接受后自动完成录取。学生可拒绝，教师可取消后重新邀请。</p>
+    </div>
+</div>
+
+@if (Model.ManagedTopics.Count == 0)
+{
+    <div class="panel">
+        <partial name="_EmptyState" model="@("您还没有可以管理的课题")" />
+    </div>
+}
+else
+{
+    <form method="get" class="filter-panel">
+        <div class="filter-row">
+            <div class="field">
+                <label for="topicId">邀请课题</label>
+                <select id="topicId" name="topicId">
+                    @foreach (var topic in Model.ManagedTopics)
+                    {
+                        <option value="@topic.Id" selected="@(Model.SelectedTopic?.Id == topic.Id ? "selected" : null)">@topic.Title</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="keyword">搜索学生或邀请</label>
+                <input id="keyword" name="keyword" value="@Model.Keyword" placeholder="姓名、账号或说明" />
+            </div>
+            <div class="field">
+                <label for="status">邀请状态</label>
+                <select id="status" name="status">
+                    <option value="">全部状态</option>
+                    <option value="Pending" selected="@(Model.Status == "Pending" ? "selected" : null)">待处理</option>
+                    <option value="Accepted" selected="@(Model.Status == "Accepted" ? "selected" : null)">已接受</option>
+                    <option value="Rejected" selected="@(Model.Status == "Rejected" ? "selected" : null)">已拒绝</option>
+                    <option value="Cancelled" selected="@(Model.Status == "Cancelled" ? "selected" : null)">已取消</option>
+                </select>
+            </div>
+            <div class="filter-actions">
+                <button class="btn btn-primary" type="submit"><svg class="icon"><use href="/icons.svg#search"></use></svg>查询</button>
+                <a class="btn btn-secondary" asp-action="Sent">重置</a>
+            </div>
+        </div>
+    </form>
+
+    @if (selected is not null)
+    {
+        <section class="panel panel-body">
+            <div class="application-head">
+                <div>
+                    <h3 class="application-title">@selected.Title</h3>
+                    <div class="application-meta">
+                        <span>面向专业：@selected.Major</span>
+                        <span>名额：@selected.ApprovedCount / @selected.Capacity</span>
+                        <span>剩余：@Math.Max(0, selected.Capacity - selected.ApprovedCount)</span>
+                    </div>
+                </div>
+                <span class="status @AppUi.TopicStatusClass(selected.Status, selected.ApprovedCount, selected.Capacity)">
+                    @AppUi.TopicStatusText(selected.Status, selected.ApprovedCount, selected.Capacity)
+                </span>
+            </div>
+            <div class="reason-note">
+                邀请不受报名截止时间限制，但课题必须处于报名中、批次必须开放，且学生接受时仍需通过专业、名额和唯一录取校验。
+            </div>
+        </section>
+
+        <div class="table-panel">
+            <div class="table-toolbar">
+                <div><h3>可邀请学生</h3><p>搜索并发送邀请；同一学生不能重复收到待处理邀请</p></div>
+            </div>
+            @if (Model.Candidates.Count == 0)
+            {
+                <partial name="_EmptyState" model="@("当前没有符合条件的可邀请学生")" />
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>学生</th>
+                                <th>专业</th>
+                                <th style="min-width:360px">发送邀请</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var candidate in Model.Candidates)
+                            {
+                                <tr>
+                                    <td><span class="cell-main">@candidate.StudentName</span><span class="cell-sub">@candidate.StudentAccount</span></td>
+                                    <td>@(candidate.Major ?? "-")</td>
+                                    <td>
+                                        <form asp-action="Send" method="post" class="inline-actions">
+                                            <input type="hidden" name="topicId" value="@selected.Id" />
+                                            <input type="hidden" name="studentId" value="@candidate.StudentId" />
+                                            <input name="message" maxlength="500" placeholder="邀请说明（可选）" style="min-width:190px" />
+                                            <button type="submit" class="btn btn-sm btn-primary">发送邀请</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <div class="table-panel">
+            <div class="table-toolbar">
+                <div><h3>该课题已发送邀请</h3><p>共 @Model.Invitations.TotalCount 条</p></div>
+            </div>
+            @if (Model.Invitations.Items.Count == 0)
+            {
+                <partial name="_EmptyState" model="@("该课题还没有邀请记录")" />
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>学生</th>
+                                <th>状态</th>
+                                <th>邀请说明</th>
+                                <th>发送时间</th>
+                                <th>处理时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var invitation in Model.Invitations.Items)
+                            {
+                                <tr>
+                                    <td><span class="cell-main">@invitation.StudentName</span><span class="cell-sub">@invitation.StudentAccount</span></td>
+                                    <td><span class="status @AppUi.TopicInvitationStatusClass(invitation.Status)">@AppUi.TopicInvitationStatusText(invitation.Status)</span></td>
+                                    <td>@(invitation.Message ?? "-")</td>
+                                    <td class="nowrap muted">@AppUi.DateTimeText(invitation.CreatedAt)</td>
+                                    <td class="nowrap muted">@(invitation.ResolvedAt.HasValue ? AppUi.DateTimeText(invitation.ResolvedAt) : "-")</td>
+                                    <td>
+                                        @if (invitation.Status == TopicInvitationStatus.Pending)
+                                        {
+                                            <form asp-action="Cancel" asp-route-id="@invitation.Id" method="post"
+                                                  data-confirm="取消后学生将不能接受该邀请，教师可以稍后重新邀请。"
+                                                  data-confirm-title="确认取消邀请？">
+                                                <input type="hidden" name="topicId" value="@selected.Id" />
+                                                <button type="submit" class="btn btn-sm btn-danger-quiet">取消邀请</button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="muted">-</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pagination">
+                    <span class="pagination-info">第 @Model.Invitations.Page / @Model.Invitations.TotalPages 页，共 @Model.Invitations.TotalCount 条</span>
+                    <div class="pager">
+                        <a class="page-btn @(!Model.Invitations.HasPrevious ? "is-disabled" : "")"
+                           asp-action="Sent"
+                           asp-route-topicId="@selected.Id"
+                           asp-route-keyword="@Model.Keyword"
+                           asp-route-status="@Model.Status"
+                           asp-route-page="@(Model.Invitations.Page - 1)">
+                            <svg class="icon"><use href="/icons.svg#chevron-left"></use></svg>
+                        </a>
+                        @for (var pageNumber = Math.Max(1, Model.Invitations.Page - 2); pageNumber <= Math.Min(Model.Invitations.TotalPages, Model.Invitations.Page + 2); pageNumber++)
+                        {
+                            <a class="page-btn @(pageNumber == Model.Invitations.Page ? "is-current" : "")"
+                               asp-action="Sent"
+                               asp-route-topicId="@selected.Id"
+                               asp-route-keyword="@Model.Keyword"
+                               asp-route-status="@Model.Status"
+                               asp-route-page="@pageNumber">@pageNumber</a>
+                        }
+                        <a class="page-btn @(!Model.Invitations.HasNext ? "is-disabled" : "")"
+                           asp-action="Sent"
+                           asp-route-topicId="@selected.Id"
+                           asp-route-keyword="@Model.Keyword"
+                           asp-route-status="@Model.Status"
+                           asp-route-page="@(Model.Invitations.Page + 1)">
+                            <svg class="icon"><use href="/icons.svg#chevron-right"></use></svg>
+                        </a>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="panel">
+            <partial name="_EmptyState" model="@("请选择一个可管理的课题")" />
+        </div>
+    }
+}

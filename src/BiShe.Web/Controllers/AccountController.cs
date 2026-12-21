@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BiShe.Web.Controllers;
 
+// AccountController 的构造函数是认证相关服务的注入点：
+// ASP.NET Core DI 在创建控制器时自动注入 IAccountService 和 IAuditService。
 public sealed class AccountController(
     IAccountService accounts,
     IAuditService audit) : AppController
@@ -41,6 +43,7 @@ public sealed class AccountController(
             return View(model);
         }
 
+        // Cookie 认证流程：密码验证成功后只把身份信息写入 Claims，角色和权限由授权处理器在每次请求时查询数据库。
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
@@ -49,6 +52,7 @@ public sealed class AccountController(
             new("major", user.Major ?? string.Empty)
         };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
+        // SignInAsync 生成经过加密和签名的 BiShe.Auth Cookie；浏览器后续请求自动携带，由 UseAuthentication 解析。
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
             principal,
@@ -74,6 +78,7 @@ public sealed class AccountController(
     {
         await audit.WriteAsync(CurrentUserId, "登出", "Session", null,
             $"{User.GetDisplayName()} 退出系统。", HttpContext.Connection.RemoteIpAddress?.ToString(), ct);
+        // 删除认证 Cookie，后续请求不再被识别为已登录用户。
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return RedirectToAction(nameof(Login));
     }
@@ -112,6 +117,7 @@ public sealed class AccountController(
         return RedirectToAction(nameof(Login));
     }
 
+    // 已登录但缺少 [RequirePermission] 权限时，Cookie 授权中间件会跳转到此页面。
     [AllowAnonymous]
     public IActionResult AccessDenied() => View();
 }

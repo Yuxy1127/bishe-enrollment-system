@@ -5,6 +5,8 @@ using DomainApplication = BiShe.Domain.Application;
 
 namespace BiShe.Infrastructure;
 
+// 当前限制：每个课题只保留一名 Primary + Accepted 指导教师，不提供课题重开、教师移交或更换入口；
+// 已有 Approved 学生的课题禁止编辑和撤回，避免改变已录取学生的依据；关闭后的课题如需继续报名，只能新建课题。
 public sealed class TopicService(AppDbContext db) : ITopicService
 {
     public async Task<PagedResult<TopicSummaryDto>> SearchAsync(
@@ -84,6 +86,7 @@ public sealed class TopicService(AppDbContext db) : ITopicService
             return null;
         }
 
+        // 有效指导关系统一为 Primary + Accepted；只有本课题教师可以查看报名明细。
         var assignments = topic.Teachers
             .Where(x =>
                 x.AssignmentRole == TeacherAssignmentRole.Primary &&
@@ -279,6 +282,7 @@ public sealed class TopicService(AppDbContext db) : ITopicService
 
     public async Task<IReadOnlyList<TopicSummaryDto>> GetManagedTopicsAsync(Guid teacherId, CancellationToken ct = default)
     {
+        // 服务层按当前教师 ID 与有效指导关系过滤，不能仅凭传入的课题 ID 访问或管理他人课题。
         var topics = await db.Topics.AsNoTracking()
             .Where(x => x.Teachers.Any(t =>
                 t.TeacherId == teacherId &&
@@ -318,6 +322,7 @@ public sealed class TopicService(AppDbContext db) : ITopicService
         return ServiceResult.Ok();
     }
 
+    // 当前版本每门课题只保留一名指导教师，因此数据范围判断必须同时满足 Primary 与 Accepted。
     private static TopicTeacher? GetPrimary(Topic topic, Guid teacherId) =>
         topic.Teachers.SingleOrDefault(x =>
             x.TeacherId == teacherId &&

@@ -47,6 +47,8 @@
   let pendingForm = null;
   let pendingSubmitter = null;
 
+  // 读取 ASP.NET Core 根据 DataAnnotations 输出的 data-val-* 规则及 HTML5 约束，
+  // 在失焦、输入和提交时即时提示。客户端校验只改善体验，服务端 ModelState 和业务校验仍是安全边界。
   const validationFields = (form) =>
     Array.from(form.elements).filter(
       (field) =>
@@ -179,11 +181,13 @@
           validateField(field);
         }
       };
+      // 失焦后标记为已触碰，之后输入时实时更新提示，避免用户尚未填写就立即报错。
       field.addEventListener("input", validateAfterTouch);
       field.addEventListener("change", validateAfterTouch);
     });
   });
 
+  // UI-SPEC-03/05 提交边界：先执行即时校验并阻止非法提交，再对删除、退出、停用等操作弹出统一确认框。
   document.addEventListener("submit", (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) {

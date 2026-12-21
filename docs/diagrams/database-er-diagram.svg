@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="2450" height="1240" viewBox="0 0 2450 1240">
+<svg xmlns="http://www.w3.org/2000/svg" width="2450" height="1600" viewBox="0 0 2450 1600">
   <defs>
     <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
       <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#17332d" flood-opacity=".10"/>
@@ -32,13 +32,13 @@
     .badge { fill: #edf4f1; stroke: #d4e0dc; stroke-width: 1; }
   </style>
 
-  <rect class="bg" width="2450" height="1240"/>
+  <rect class="bg" width="2450" height="1600"/>
   <rect x="0" y="0" width="2450" height="118" fill="#173b35"/>
   <text x="46" y="54" class="title">BiSheEnrollment System - Database E-R Diagram</text>
   <text x="48" y="90" class="subtitle">SQL Server schema | RBAC0 | Batch and Topic | Application Review and Exit | Audit Log</text>
 
   <rect class="panel" x="24" y="134" width="2402" height="350" rx="24"/>
-  <rect class="panel" x="24" y="496" width="2402" height="672" rx="24"/>
+  <rect class="panel" x="24" y="496" width="2402" height="1016" rx="24"/>
 
   <rect class="badge" x="48" y="144" width="270" height="28" rx="14"/>
   <text x="183" y="163" text-anchor="middle" class="label">RBAC0 authorization data</text>
@@ -81,6 +81,12 @@
 
   <path class="rel rel-audit" d="M335 476 V485 Q335 500 351 500 H2174 Q2190 500 2190 516 V615"/>
   <text x="1320" y="504" class="label">User 0..1 : N AuditLog</text>
+
+  <path class="rel rel-apply" d="M705 1045 V1082 Q705 1098 721 1098 H1150 Q1170 1098 1170 1115 V1120"/>
+  <text x="735" y="1086" class="label">Topic 1 : N TopicInvitation</text>
+
+  <path class="rel rel-apply" d="M405 430 H455 Q470 430 470 446 V1080 Q470 1098 488 1098 H910 Q930 1098 930 1120"/>
+  <text x="640" y="1086" class="label">User (Student / Inviter) 1 : N TopicInvitation</text>
 
   <!-- RBAC0 tables -->
   <g>
@@ -217,6 +223,21 @@
     <text x="2061" y="917" class="field">IX  CreatedAt</text>
   </g>
 
-  <rect class="badge" x="48" y="1178" width="2160" height="42" rx="21"/>
-  <text x="68" y="1205" class="muted">Legend: PK = primary key, FK = foreign key, UK = unique index, UF = filtered unique index. AuditLog.EntityType + EntityId is a logical reference and is not a database FK.</text>
+  <g>
+    <rect class="card" x="860" y="1120" width="520" height="340" rx="16"/>
+    <rect class="apply" x="872" y="1132" width="496" height="44" rx="10"/>
+    <text x="891" y="1162" class="heading">TopicInvitations</text>
+    <text x="891" y="1206" class="field">PK  Id : Guid</text>
+    <text x="891" y="1233" class="field">FK  TopicId : Guid</text>
+    <text x="891" y="1260" class="field">FK  StudentId : Guid</text>
+    <text x="891" y="1287" class="field">FK  InvitedBy : Guid</text>
+    <text x="891" y="1314" class="field">    Status : TopicInvitationStatus</text>
+    <text x="891" y="1341" class="field">    Message : string(500)?</text>
+    <text x="891" y="1368" class="field">    CreatedAt : DateTimeOffset</text>
+    <text x="891" y="1395" class="field">    ResolvedAt : DateTimeOffset?</text>
+    <text x="891" y="1422" class="field">UF  (TopicId, StudentId) WHERE Pending</text>
+  </g>
+
+  <rect class="badge" x="48" y="1530" width="2220" height="42" rx="21"/>
+  <text x="68" y="1557" class="muted">Legend: PK = primary key, FK = foreign key, UK = unique index, UF = filtered unique index. AuditLog.EntityType + EntityId is a logical reference and is not a database FK.</text>
 </svg>

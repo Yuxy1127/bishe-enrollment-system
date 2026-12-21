@@ -9,6 +9,8 @@ public sealed class AccountService(AppDbContext db) : IAccountService
 {
     public async Task<CurrentUserDto?> ValidateLoginAsync(string account, string password, CancellationToken ct = default)
     {
+        // 认证入口：只查询启用账号，并用 PasswordHasher.Verify 校验 PBKDF2 密码哈希。
+        // 返回的 CurrentUserDto 只包含身份信息，密码和哈希不会放入 Cookie。
         var normalized = account.Trim();
         var user = await db.Users.AsNoTracking()
             .SingleOrDefaultAsync(x => x.Account == normalized && x.IsActive, ct);
@@ -80,6 +82,10 @@ public sealed class AccountService(AppDbContext db) : IAccountService
 
     public async Task<IReadOnlySet<string>> GetPermissionsAsync(Guid userId, CancellationToken ct = default)
     {
+        // RBAC0 权限是用户全部角色权限的并集：UserRoles -> RolePermissions -> Permissions。
+        // Distinct 去除多个角色重复授予的权限；同时检查 IsActive，停用账号即使持有旧 Cookie 也拿不到权限。
+        // 这里每次请求都读取数据库，因此修改角色或权限后无需用户重新登录即可生效。
+        // 取舍：这会让每个受保护请求多一次权限查询；当前数据规模可接受，用户量大时可增加短时缓存并在授权变更时清理。
         var codes = await db.UserRoles
             .Where(x => x.UserId == userId && x.User.IsActive)
             .SelectMany(x => x.Role.RolePermissions)
@@ -144,6 +150,7 @@ public sealed class AccountService(AppDbContext db) : IAccountService
 
     public async Task<ServiceResult> CreateUserAsync(CreateUserRequest request, CancellationToken ct = default)
     {
+        // 创建用户时同时写入 Users 与 UserRoles，并记录审计日志；角色决定后续请求能获得哪些权限。
         var account = request.Account.Trim();
         var name = request.Name.Trim();
         if (account.Length < 3 || name.Length < 2)
@@ -189,6 +196,8 @@ public sealed class AccountService(AppDbContext db) : IAccountService
 
     public async Task<ServiceResult> SetUserActiveAsync(Guid userId, bool isActive, CancellationToken ct = default)
     {
+        // 停用只影响登录和权限查询，不会删除 UserRoles 绑定；
+        // 因此停用用户仍占用角色用户数，删除角色前必须先解除该用户的角色关联。
         var user = await db.Users.SingleOrDefaultAsync(x => x.Id == userId, ct);
         if (user is null)
         {
@@ -247,6 +256,7 @@ public sealed class AccountService(AppDbContext db) : IAccountService
 
     public async Task<ServiceResult> CreateRoleAsync(string code, string name, string? description, CancellationToken ct = default)
     {
+        // RBAC0 数据驱动入口：教学秘书等新角色只需写入 Roles 表，不需要增加角色枚举或修改授权代码。
         code = code.Trim().ToUpperInvariant();
         name = name.Trim();
         if (code.Length < 2 || name.Length < 2)
@@ -271,6 +281,40 @@ public sealed class AccountService(AppDbContext db) : IAccountService
         return ServiceResult.Ok("角色已创建，请继续分配权限。");
     }
 
+    public async Task<ServiceResult> DeleteRoleAsync(Guid roleId, CancellationToken ct = default)
+    {
+        // 安全删除规则：内置角色不能删除；仍分配给用户的角色必须先解除关联，避免静默剥夺用户权限。
+        var role = await db.Roles
+            .Include(x => x.RolePermissions)
+            .SingleOrDefaultAsync(x => x.Id == roleId, ct);
+        if (role is null)
+        {
+            return ServiceResult.Fail("角色不存在。");
+        }
+        if (role.IsSystem)
+        {
+            return ServiceResult.Fail("系统内置角色不能删除。");
+        }
+        var assignedUserCount = await db.UserRoles.CountAsync(x => x.RoleId == roleId, ct);
+        if (assignedUserCount > 0)
+        {
+            return ServiceResult.Fail($"该角色仍分配给 {assignedUserCount} 名用户，请先取消用户角色关联。");
+        }
+
+        // 同一 SaveChanges 中删除权限关联、角色本身并写入审计日志，由 EF Core 事务保证原子性。
+        db.RolePermissions.RemoveRange(role.RolePermissions);
+        db.Roles.Remove(role);
+        db.AuditLogs.Add(new AuditLog
+        {
+            Action = "删除角色",
+            EntityType = "Role",
+            EntityId = role.Id.ToString(),
+            Detail = $"删除角色 {role.Name}（{role.Code}）。"
+        });
+        await db.SaveChangesAsync(ct);
+        return ServiceResult.Ok("角色已删除。");
+    }
+
     public async Task<IReadOnlySet<string>> GetRolePermissionsAsync(Guid roleId, CancellationToken ct = default)
     {
         var codes = await db.RolePermissions.AsNoTracking()
@@ -285,6 +329,7 @@ public sealed class AccountService(AppDbContext db) : IAccountService
         IReadOnlyCollection<string> permissionCodes,
         CancellationToken ct = default)
     {
+        // 角色授权保存到 RolePermissions 关系表；权限会在下一次请求调用 GetPermissionsAsync 时实时生效。
         var role = await db.Roles.Include(x => x.RolePermissions).SingleOrDefaultAsync(x => x.Id == roleId, ct);
         if (role is null)
         {
@@ -323,6 +368,8 @@ public sealed class AccountService(AppDbContext db) : IAccountService
         IReadOnlyCollection<Guid> roleIds,
         CancellationToken ct = default)
     {
+        // 当前规则要求用户始终至少保留一个角色；如果停用账号需要清空全部角色，
+        // 需要把这里改为“停用账号允许 0 个角色”，否则必须先改分配其他角色才能删除原角色。
         var user = await db.Users.Include(x => x.UserRoles).SingleOrDefaultAsync(x => x.Id == userId, ct);
         if (user is null)
         {

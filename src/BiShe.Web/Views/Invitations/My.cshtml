@@ -1,0 +1,127 @@
+@model PagedResult<TopicInvitationDto>
+@{
+    ViewData["Title"] = "我的邀请";
+}
+
+<div class="page-head">
+    <div>
+        <h2>我的邀请</h2>
+        <p>教师向您发送的课题邀请。接受后按录取处理，并自动失效其他待审核报名。</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-secondary" asp-controller="Topics" asp-action="Index">浏览课题</a>
+    </div>
+</div>
+
+<form method="get" class="filter-panel">
+    <div class="filter-row">
+        <div class="field field-wide">
+            <label for="keyword">搜索邀请</label>
+            <input id="keyword" name="keyword" value="@ViewBag.Keyword" placeholder="课题名称、教师或邀请说明" />
+        </div>
+        <div class="field">
+            <label for="status">邀请状态</label>
+            <select id="status" name="status">
+                <option value="">全部状态</option>
+                <option value="Pending" selected="@(ViewBag.Status == "Pending" ? "selected" : null)">待处理</option>
+                <option value="Accepted" selected="@(ViewBag.Status == "Accepted" ? "selected" : null)">已接受</option>
+                <option value="Rejected" selected="@(ViewBag.Status == "Rejected" ? "selected" : null)">已拒绝</option>
+                <option value="Cancelled" selected="@(ViewBag.Status == "Cancelled" ? "selected" : null)">已取消</option>
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button class="btn btn-primary" type="submit"><svg class="icon"><use href="/icons.svg#search"></use></svg>筛选</button>
+            <a class="btn btn-secondary" asp-action="My">重置</a>
+        </div>
+    </div>
+</form>
+
+<div class="panel">
+    <div class="panel-header">
+        <div><h3>邀请记录</h3><p>共 @Model.TotalCount 条，接受邀请不受报名截止时间限制</p></div>
+    </div>
+    @if (Model.Items.Count == 0)
+    {
+        <partial name="_EmptyState" model="@("当前没有符合条件的邀请")" />
+    }
+    else
+    {
+        @foreach (var item in Model.Items)
+        {
+            <article class="application-card">
+                <div class="application-head">
+                    <div>
+                        <h3 class="application-title">
+                            <a asp-controller="Topics" asp-action="Details" asp-route-id="@item.TopicId">@item.TopicTitle</a>
+                        </h3>
+                        <div class="application-meta">
+                            <span>邀请教师：@item.InvitedByName</span>
+                            <span>面向专业：@item.TopicMajor</span>
+                            <span>发送于 @AppUi.DateTimeText(item.CreatedAt)</span>
+                            @if (item.ResolvedAt.HasValue)
+                            {
+                                <span>处理于 @AppUi.DateTimeText(item.ResolvedAt)</span>
+                            }
+                        </div>
+                    </div>
+                    <span class="status @AppUi.TopicInvitationStatusClass(item.Status)">
+                        @AppUi.TopicInvitationStatusText(item.Status)
+                    </span>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(item.Message))
+                {
+                    <div class="statement-box">@item.Message</div>
+                }
+                @if (item.Status == TopicInvitationStatus.Pending)
+                {
+                    <div class="reason-note">
+                        接受邀请后系统将自动录取并占用该课题名额，同时使您其他待审核报名失效；即使已过报名截止时间也可接受。
+                    </div>
+                }
+                <div class="application-actions">
+                    <a class="btn btn-sm btn-secondary" asp-controller="Topics" asp-action="Details" asp-route-id="@item.TopicId">查看课题</a>
+                    @if (item.Status == TopicInvitationStatus.Pending)
+                    {
+                        <form asp-action="Accept" asp-route-id="@item.Id" method="post"
+                              data-confirm="接受邀请后将自动录取并占用名额，其他待审核报名会失效，是否继续？"
+                              data-confirm-title="确认接受邀请？">
+                            <button type="submit" class="btn btn-sm btn-primary">接受邀请</button>
+                        </form>
+                        <form asp-action="Reject" asp-route-id="@item.Id" method="post"
+                              data-confirm="拒绝后教师可以再次向您发送邀请，是否继续？"
+                              data-confirm-title="确认拒绝邀请？">
+                            <button type="submit" class="btn btn-sm btn-danger-quiet">拒绝邀请</button>
+                        </form>
+                    }
+                </div>
+            </article>
+        }
+        <div class="pagination">
+            <span class="pagination-info">第 @Model.Page / @Model.TotalPages 页，共 @Model.TotalCount 条</span>
+            <div class="pager">
+                <a class="page-btn @(!Model.HasPrevious ? "is-disabled" : "")"
+                   asp-action="My"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-status="@ViewBag.Status"
+                   asp-route-page="@(Model.Page - 1)">
+                    <svg class="icon"><use href="/icons.svg#chevron-left"></use></svg>
+                </a>
+                @for (var pageNumber = Math.Max(1, Model.Page - 2); pageNumber <= Math.Min(Model.TotalPages, Model.Page + 2); pageNumber++)
+                {
+                    <a class="page-btn @(pageNumber == Model.Page ? "is-current" : "")"
+                       asp-action="My"
+                       asp-route-keyword="@ViewBag.Keyword"
+                       asp-route-status="@ViewBag.Status"
+                       asp-route-page="@pageNumber">@pageNumber</a>
+                }
+                <a class="page-btn @(!Model.HasNext ? "is-disabled" : "")"
+                   asp-action="My"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-status="@ViewBag.Status"
+                   asp-route-page="@(Model.Page + 1)">
+                    <svg class="icon"><use href="/icons.svg#chevron-right"></use></svg>
+                </a>
+            </div>
+        </div>
+    }
+</div>

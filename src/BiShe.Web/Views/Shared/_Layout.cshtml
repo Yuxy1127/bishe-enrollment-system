@@ -43,7 +43,10 @@
 
                 @if (permissions.Contains(PermissionCodes.TopicsView) ||
                      permissions.Contains(PermissionCodes.TopicsManageOwn) ||
+                     permissions.Contains(PermissionCodes.TopicsInviteStudent) ||
                      permissions.Contains(PermissionCodes.ApplicationsViewOwn) ||
+                     permissions.Contains(PermissionCodes.InvitationsViewOwn) ||
+                     permissions.Contains(PermissionCodes.InvitationsRespond) ||
                      permissions.Contains(PermissionCodes.ApplicationsReview) ||
                      permissions.Contains(PermissionCodes.StudentResultView) ||
                      permissions.Contains(PermissionCodes.TeacherStudentsView))
@@ -64,11 +67,26 @@
                                 <span>我的课题</span>
                             </a>
                         }
+                        @if (permissions.Contains(PermissionCodes.TopicsInviteStudent))
+                        {
+                            <a class="nav-item @Active("Invitations", "Sent")" asp-controller="Invitations" asp-action="Sent">
+                                <svg class="icon"><use href="/icons.svg#send"></use></svg>
+                                <span>邀请学生</span>
+                            </a>
+                        }
                         @if (permissions.Contains(PermissionCodes.ApplicationsViewOwn))
                         {
                             <a class="nav-item @Active("Applications", "My")" asp-controller="Applications" asp-action="My">
                                 <svg class="icon"><use href="/icons.svg#file-text"></use></svg>
                                 <span>我的报名</span>
+                            </a>
+                        }
+                        @if (permissions.Contains(PermissionCodes.InvitationsViewOwn) ||
+                             permissions.Contains(PermissionCodes.InvitationsRespond))
+                        {
+                            <a class="nav-item @Active("Invitations", "My")" asp-controller="Invitations" asp-action="My">
+                                <svg class="icon"><use href="/icons.svg#inbox"></use></svg>
+                                <span>我的邀请</span>
                             </a>
                         }
                         @if (permissions.Contains(PermissionCodes.ApplicationsReview))

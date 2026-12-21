@@ -4,6 +4,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BiShe.Infrastructure;
 
+// 批次时间既控制报名与审核，也是“补报名”的补救入口；
+// 当前修改批次会临时对所有学生开放，并且没有单独的补报名审批、原因记录和单人白名单。
+// 当前校验只保证时间先后顺序，没有禁止同时存在多个开放批次；
+// 发布结果只检查审核期是否结束，不强制检查是否仍有待审核报名，依赖管理员确认审核已完成。
 public sealed class BatchService(AppDbContext db) : IBatchService
 {
     public async Task<BatchDto?> GetCurrentAsync(CancellationToken ct = default)

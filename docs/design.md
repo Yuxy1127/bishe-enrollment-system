@@ -82,6 +82,14 @@ classDiagram
       +string ReviewComment
       +string ExitReason
     }
+    class TopicInvitation {
+      +Guid TopicId
+      +Guid StudentId
+      +Guid InvitedBy
+      +TopicInvitationStatus Status
+      +string Message
+      +DateTimeOffset? ResolvedAt
+    }
     class AuditLog {
       +string Action
       +string EntityType
@@ -97,6 +105,9 @@ classDiagram
     AppUser "1" -- "*" TopicTeacher : 教师
     Topic "1" -- "*" Application
     AppUser "1" -- "*" Application : 学生
+    Topic "1" -- "*" TopicInvitation
+    AppUser "1" -- "*" TopicInvitation : 被邀请学生
+    AppUser "1" -- "*" TopicInvitation : 邀请教师
     AppUser "0..1" -- "*" Application : 审核/退出办理
     AppUser "0..1" -- "*" AuditLog
 ```
@@ -154,6 +165,9 @@ stateDiagram-v2
 | Topics.Create |  | ✓ |  |
 | Topics.ManageOwn |  | ✓ |  |
 | Topics.Withdraw |  | ✓ |  |
+| Topics.InviteStudent |  | ✓ |  |
+| Invitations.ViewOwn |  |  | ✓ |
+| Invitations.Respond |  |  | ✓ |
 | Applications.Submit |  |  | ✓ |
 | Applications.WithdrawOwn |  |  | ✓ |
 | Applications.ViewOwn |  |  | ✓ |
@@ -214,6 +228,7 @@ stateDiagram-v2
 | R6 退出 | `EnrollmentService.ExitAsync` | 仅指导教师接口存在；学生端没有退出入口；要求退出理由并记录办理人 |
 | R7 名额上限 | `EnrollmentService.SubmitAsync`、`ReviewAsync`、`LockTopicAsync` | 提交和审核均统计 Approved；课题目录行锁串行化同一课题并发出价 |
 | R9 权限边界 | `TopicService.GetDetailsAsync`、`EnrollmentService.*` | 所有教师操作同时校验权限点和 `TopicTeacher` 课题范围；跨课题返回拒绝 |
+| R10 教师邀请 | `TopicInvitationService` | 教师邀请本人课题学生；学生接受后才生成 Approved 报名；不受报名截止时间限制；自动占用名额并按 R5 失效其他待审核报名；拒绝或取消后可重新邀请 |
 
 ## 8. 数据库完整性
 
@@ -222,6 +237,7 @@ stateDiagram-v2
 - `TopicTeachers(TopicId, TeacherId)` 唯一；当前业务只保留该课题唯一的一名 `Primary + Accepted` 指导教师关系。
 - `Applications(TopicId, StudentId)` 唯一，禁止同一学生对同一课题重复报名。
 - `UX_Applications_OneApprovedPerStudent` 是带 `Status = 'Approved'` 过滤条件的唯一索引，保证每名学生最多一条录取。
+- `UX_TopicInvitations_OnePending` 只限制同一课题、同一学生的 `Pending` 邀请唯一，拒绝或取消后可重新发送邀请。
 - 主外键完整；课题删除会级联报名和指导关系；学生与审核人外键使用限制删除，避免历史丢失。
 - R5 与 R7 的并发关键操作在 `Serializable` 事务内执行；SQL Server 使用 `UPDLOCK, ROWLOCK` 锁定 `Applications` 与 `Topics` 行。
 

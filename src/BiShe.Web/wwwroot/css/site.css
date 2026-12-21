@@ -1,3 +1,4 @@
+/* UI-SPEC-01 设计令牌：颜色、字体、圆角和侧栏宽度集中定义，页面和组件只引用变量。 */
 :root {
   --bg: #f2f5f3;
   --surface: #ffffff;
@@ -72,6 +73,7 @@ svg {
   flex: 0 0 auto;
 }
 
+/* UI-SPEC-02 页面骨架使用 CSS Grid；table 只用于数据展示，不用于页面布局。 */
 .app-shell {
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
@@ -953,6 +955,7 @@ svg {
   font-size: 12px;
 }
 
+/* UI-SPEC-03 表单统一使用两列网格，span-2 字段横跨两列；移动端统一切换为单列。 */
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1033,6 +1036,7 @@ svg {
   font-size: 11px;
 }
 
+/* 宽数据表只在组件内部横向滚动，避免撑破整个页面。 */
 .table-wrap {
   width: 100%;
   overflow-x: auto;
@@ -1161,6 +1165,7 @@ table.data-table {
   background: #f7f9f8;
 }
 
+/* UI-SPEC-06 列表无数据时统一显示空态组件，不渲染空表格。 */
 .empty-state {
   display: grid;
   min-height: 250px;
@@ -2179,6 +2184,7 @@ table.data-table {
   }
 }
 
+/* UI-SPEC-07 响应式规范：920px 以下侧栏变为抽屉，680px 以下表单和统计区变为单列。 */
 @media (max-width: 920px) {
   .app-shell {
     display: block;
@@ -2339,6 +2345,7 @@ table.data-table {
   }
 }
 
+/* UI-SPEC-08 尊重系统“减少动态效果”设置，缩短动画和过渡时长。 */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

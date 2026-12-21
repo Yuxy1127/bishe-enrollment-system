@@ -37,6 +37,7 @@ public sealed class AdminController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateUser(CreateUserViewModel model, CancellationToken ct)
     {
+        // 新建用户时直接分配角色；角色与权限是数据库数据，创建后用户下一次请求即可获得对应访问能力。
         ViewBag.Roles = await accounts.GetRolesAsync(ct);
         if (model.RoleIds.Count == 0)
         {
@@ -124,6 +125,7 @@ public sealed class AdminController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateRole(RoleFormViewModel model, CancellationToken ct)
     {
+        // 教学秘书等新角色的演示入口：角色创建和权限配置写入数据库，不需要改代码或重新编译程序。
         if (!ModelState.IsValid)
         {
             TempData["ToastType"] = "error";
@@ -134,6 +136,17 @@ public sealed class AdminController(
             return RedirectToAction(nameof(Roles));
         }
         var result = await accounts.CreateRoleAsync(model.Code, model.Name, model.Description, ct);
+        Flash(result);
+        return RedirectToAction(nameof(Roles));
+    }
+
+    [RequirePermission(PermissionCodes.RolesManage)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteRole(Guid id, CancellationToken ct)
+    {
+        // 删除动作需要 Roles.Manage 权限和防伪令牌；内置角色及仍被用户使用的角色由服务层拒绝。
+        var result = await accounts.DeleteRoleAsync(id, ct);
         Flash(result);
         return RedirectToAction(nameof(Roles));
     }
@@ -157,6 +170,7 @@ public sealed class AdminController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RolePermissions(Guid id, List<string> permissionCodes, CancellationToken ct)
     {
+        // 保存勾选的权限点后，下一次受保护请求会重新查询数据库权限，不需要用户重新登录。
         var result = await accounts.UpdateRolePermissionsAsync(id, permissionCodes, ct);
         Flash(result);
         return RedirectToAction(nameof(RolePermissions), new { id });
